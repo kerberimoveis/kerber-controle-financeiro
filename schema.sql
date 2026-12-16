@@ -1,10 +1,5 @@
 CREATE SCHEMA IF NOT EXISTS financeiro AUTHORIZATION postgres;
 REVOKE ALL ON SCHEMA financeiro FROM PUBLIC;
-DO $ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN REVOKE ALL ON SCHEMA financeiro FROM anon; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN REVOKE ALL ON SCHEMA financeiro FROM authenticated; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN REVOKE ALL ON SCHEMA financeiro FROM service_role; END IF;
-END $;
 SET search_path TO financeiro, public;
 
 CREATE TABLE IF NOT EXISTS administrators (
@@ -91,13 +86,8 @@ CREATE INDEX IF NOT EXISTS invoices_sale_idx ON invoices(sale_id);
 CREATE INDEX IF NOT EXISTS invoices_paid_idx ON invoices(paid);
 CREATE INDEX IF NOT EXISTS audit_log_created_idx ON audit_log(created_at DESC);
 
-ALTER TABLE invoices ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'aguardando_pedido';
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'aguardando_pedido' CHECK (status IN ('aguardando_pedido','pedido_recebido','nota_emitida','aguardando_pagamento','paga'));
 UPDATE invoices SET status = CASE WHEN paid THEN 'paga' ELSE 'aguardando_pagamento' END WHERE status = 'aguardando_pedido' AND (paid OR invoice_date IS NOT NULL);
-DO $$ BEGIN
- IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'invoices_status_check') THEN
-  ALTER TABLE invoices ADD CONSTRAINT invoices_status_check CHECK (status IN ('aguardando_pedido','pedido_recebido','nota_emitida','aguardando_pagamento','paga'));
- END IF;
-END $$;
 
 -- Defense in depth: the finance schema is private and all its tables use RLS.
 ALTER TABLE administrators ENABLE ROW LEVEL SECURITY;
