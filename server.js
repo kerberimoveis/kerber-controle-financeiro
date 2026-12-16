@@ -97,8 +97,8 @@ app.get('/api/summary', requireAuth, async (_req,res) => {
     COALESCE(SUM(COALESCE(gross_commission_override,gvv*commission_rate/100)),0) AS gross_expected,
     COALESCE(SUM(COALESCE(gross_commission_override,gvv*commission_rate/100)*(1-expected_tax_rate/100)),0) AS net_expected
     FROM sales`);
-  const i=await pool.query(`SELECT COALESCE(SUM(gross_amount),0) FILTER (WHERE paid) AS paid_gross,
-    COALESCE(SUM(gross_amount*(1-tax_rate/100)),0) FILTER (WHERE paid) AS paid_net,
+  const i=await pool.query(`SELECT COALESCE(SUM(gross_amount) FILTER (WHERE paid),0) AS paid_gross,
+    COALESCE(SUM(gross_amount*(1-tax_rate/100)) FILTER (WHERE paid),0) AS paid_net,
     COUNT(*) FILTER (WHERE paid=FALSE AND invoice_date IS NOT NULL)::int AS pending_invoices
     FROM invoices`);
   res.json({...q.rows[0],...i.rows[0]});
