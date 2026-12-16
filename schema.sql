@@ -1,0 +1,82 @@
+CREATE TABLE IF NOT EXISTS administrators (
+  id BIGSERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS brokerages (
+  id BIGSERIAL PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  active BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+INSERT INTO brokerages (name) VALUES
+  ('Canoas'), ('Porto Alegre'), ('Porto Alegre ZS'), ('Viamão')
+ON CONFLICT (name) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS brokers (
+  id BIGSERIAL PRIMARY KEY,
+  brokerage_id BIGINT NOT NULL REFERENCES brokerages(id),
+  name TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  UNIQUE (brokerage_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS builders (
+  id BIGSERIAL PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  active BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS sales (
+  id BIGSERIAL PRIMARY KEY,
+  signature_date DATE NOT NULL,
+  brokerage_id BIGINT NOT NULL REFERENCES brokerages(id),
+  broker_id BIGINT REFERENCES brokers(id),
+  client_name TEXT NOT NULL,
+  builder_id BIGINT REFERENCES builders(id),
+  development TEXT NOT NULL,
+  cef_signed BOOLEAN NOT NULL DEFAULT FALSE,
+  gvv NUMERIC(14,2) NOT NULL CHECK (gvv >= 0),
+  commission_rate NUMERIC(7,4) NOT NULL CHECK (commission_rate >= 0),
+  gross_commission_override NUMERIC(14,2) CHECK (gross_commission_override >= 0),
+  expected_tax_rate NUMERIC(7,4) NOT NULL DEFAULT 0 CHECK (expected_tax_rate >= 0 AND expected_tax_rate <= 100),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS invoices (
+  id BIGSERIAL PRIMARY KEY,
+  sale_id BIGINT NOT NULL REFERENCES sales(id) ON DELETE CASCADE,
+  invoice_slot SMALLINT NOT NULL CHECK (invoice_slot IN (1,2)),
+  invoice_date DATE,
+  invoice_number TEXT,
+  gross_amount NUMERIC(14,2) CHECK (gross_amount >= 0),
+  tax_rate NUMERIC(7,4) CHECK (tax_rate >= 0 AND tax_rate <= 100),
+  received_at DATE,
+  paid BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (sale_id, invoice_slot),
+  CHECK ((paid = FALSE) OR (received_at IS NOT NULL))
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+  id BIGSERIAL PRIMARY KEY,
+  administrator_id BIGINT REFERENCES administrators(id),
+  action TEXT NOT NULL,
+  entity_type TEXT NOT NULL,
+  entity_id BIGINT,
+  details JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS sales_signature_date_idx ON sales(signature_date);
+CREATE INDEX IF NOT EXISTS sales_brokerage_idx ON sales(brokerage_id);
+CREATE INDEX IF NOT EXISTS invoices_sale_idx ON invoices(sale_id);
+CREATE INDEX IF NOT EXISTS invoices_paid_idx ON invoices(paid);
+CREATE INDEX IF NOT EXISTS audit_log_created_idx ON audit_log(created_at DESC);
