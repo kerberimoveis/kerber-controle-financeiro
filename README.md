@@ -1,19 +1,26 @@
 # Kerber Controle Financeiro
 
-Sistema privado da Kerber Imóveis para controle de vendas, comissões previstas e notas fiscais.
+Sistema da Kerber Imóveis para controle administrativo de vendas, comissões previstas e notas fiscais.
 
-## Arquitetura
+## Hospedagem e arquitetura
 
-- **Cloudflare Pages:** hospeda os arquivos estáticos do frontend, publicados a partir de `public/`.
+- **GitHub Pages:** hospeda os arquivos estáticos do frontend, publicados a partir de `public/` por GitHub Actions.
 - **Supabase Auth:** login, sessão e gerenciamento de credenciais dos administradores.
 - **Supabase Edge Function `financeiro-api`:** API e regras de negócio.
 - **Supabase PostgreSQL:** dados no schema privado `financeiro`.
 
-O sistema não depende de Render, GitHub Pages, Node.js/Express ou de um banco PostgreSQL externo. O Cloudflare Pages publica apenas os arquivos estáticos; autenticação, API e dados permanecem no Supabase. O repositório GitHub permanece privado. O projeto Supabase utilizado é `kerber-indicadores-comerciais`; os dados financeiros permanecem isolados no schema `financeiro`. Não adicionar esse schema aos schemas expostos pelo PostgREST: a Edge Function acessa o banco diretamente pelo segredo interno `SUPABASE_DB_URL`.
+O GitHub Pages publica somente a interface. Autenticação, API e dados permanecem no Supabase. O projeto Supabase utilizado é `kerber-indicadores-comerciais`; os dados financeiros permanecem isolados no schema privado `financeiro`. Não adicionar esse schema aos schemas expostos pelo PostgREST: a Edge Function acessa o banco diretamente pelo segredo interno `SUPABASE_DB_URL`.
 
-## Acesso ao sistema
+## Publicação
 
-URL: será fornecida pelo Cloudflare Pages após conectar o repositório e publicar o projeto. Consulte `CLOUDFLARE_PAGES.md` para as configurações exatas.
+O workflow `.github/workflows/pages.yml` publica automaticamente o conteúdo de `public/` quando há alterações nessa pasta na branch `main`.
+
+Na primeira configuração:
+1. Abra **Settings → Pages** no repositório.
+2. Em **Build and deployment → Source**, selecione **GitHub Actions**.
+3. Em **Settings → Actions → General**, confirme que as permissões necessárias para executar Actions estão habilitadas.
+4. Acompanhe a execução em **Actions**. Quando concluir com sucesso, o endereço será:
+   `https://kerberimoveis.github.io/kerber-controle-financeiro/`
 
 ## Funcionalidades
 
@@ -22,16 +29,16 @@ URL: será fornecida pelo Cloudflare Pages após conectar o repositório e publi
 - Vendas manuais, comissão bruta automática com override, imposto previsto percentual e comissão líquida prevista.
 - Até duas notas fiscais por venda, cada uma com fluxo independente.
 - Confirmação manual de pagamento com data de recebimento.
-- Auditoria interna das operações administrativas, sem exibição no painel.
+- Auditoria interna das operações administrativas.
 - Cadastro e desativação de administradores por administradores ativos.
 
 ## Primeiro administrador
 
-No início da migração, o schema financeiro não tinha administradores nem usuários Auth. Para habilitar o primeiro acesso:
+Se ainda não houver um administrador vinculado, no Supabase Dashboard:
 
-1. No Supabase Dashboard, abra **Authentication → Users → Add user**.
-2. Crie o primeiro usuário com o e-mail desejado e uma senha forte (mínimo 12 caracteres) e confirme o e-mail.
-3. No SQL Editor do mesmo projeto, execute o comando abaixo, substituindo nome e e-mail pelos dados usados no Auth:
+1. Abra **Authentication → Users → Add user**.
+2. Crie o usuário com o e-mail desejado e uma senha forte e confirme o e-mail.
+3. No SQL Editor do mesmo projeto, execute o comando abaixo, substituindo nome e e-mail:
 
 ```sql
 INSERT INTO financeiro.administrators (name, email, auth_user_id)
@@ -43,11 +50,9 @@ ON CONFLICT (auth_user_id) DO NOTHING;
 
 Depois disso, o administrador poderá entrar no site e cadastrar os demais pela aba **Administradores**. Não existe cadastro público. Um usuário Auth que não esteja vinculado a um registro ativo em `financeiro.administrators` não tem acesso à API financeira.
 
-## Edge Functions
+## Segurança
 
-- `financeiro-api`: API privada, exige JWT válido e verifica vínculo com administrador ativo.
-
-As funções utilizam variáveis internas padrão do Supabase, incluindo `SUPABASE_DB_URL` e a chave secreta do projeto. Nenhuma chave secreta é incluída no frontend ou no GitHub.
+A Edge Function usa segredos configurados no Supabase, incluindo `SUPABASE_DB_URL` e a chave secreta do projeto. Esses valores não devem ser colocados no frontend nem no GitHub. O frontend utiliza somente a chave publicável do Supabase; o acesso aos dados é validado pela API e pelas permissões do administrador.
 
 ## Desenvolvimento e testes
 
