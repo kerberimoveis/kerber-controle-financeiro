@@ -4,16 +4,16 @@ Sistema privado da Kerber Imóveis para controle de vendas, comissões previstas
 
 ## Arquitetura
 
-- **Supabase Edge Function `financeiro-site`:** hospeda a interface web.
+- **Cloudflare Pages:** hospeda os arquivos estáticos do frontend, publicados a partir de `public/`.
 - **Supabase Auth:** login, sessão e gerenciamento de credenciais dos administradores.
 - **Supabase Edge Function `financeiro-api`:** API e regras de negócio.
 - **Supabase PostgreSQL:** dados no schema privado `financeiro`.
 
-O sistema não depende de Render, GitHub Pages, Node.js/Express ou de um banco PostgreSQL externo. O Netlify publica apenas os arquivos estáticos; autenticação, API e dados permanecem no Supabase. O repositório GitHub permanece privado. O projeto Supabase utilizado é `kerber-indicadores-comerciais`; os dados financeiros permanecem isolados no schema `financeiro`. Não adicionar esse schema aos schemas expostos pelo PostgREST: a Edge Function acessa o banco diretamente pelo segredo interno `SUPABASE_DB_URL`.
+O sistema não depende de Render, GitHub Pages, Node.js/Express ou de um banco PostgreSQL externo. O Cloudflare Pages publica apenas os arquivos estáticos; autenticação, API e dados permanecem no Supabase. O repositório GitHub permanece privado. O projeto Supabase utilizado é `kerber-indicadores-comerciais`; os dados financeiros permanecem isolados no schema `financeiro`. Não adicionar esse schema aos schemas expostos pelo PostgREST: a Edge Function acessa o banco diretamente pelo segredo interno `SUPABASE_DB_URL`.
 
 ## Acesso ao sistema
 
-URL: será definida após criar o site no Netlify.
+URL: será fornecida pelo Cloudflare Pages após conectar o repositório e publicar o projeto. Consulte `CLOUDFLARE_PAGES.md` para as configurações exatas.
 
 ## Funcionalidades
 
@@ -45,7 +45,6 @@ Depois disso, o administrador poderá entrar no site e cadastrar os demais pela 
 
 ## Edge Functions
 
-- `financeiro-site`: interface pública de login, sem acesso direto ao banco; versão atual 3.
 - `financeiro-api`: API privada, exige JWT válido e verifica vínculo com administrador ativo.
 
 As funções utilizam variáveis internas padrão do Supabase, incluindo `SUPABASE_DB_URL` e a chave secreta do projeto. Nenhuma chave secreta é incluída no frontend ou no GitHub.
