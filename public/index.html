@@ -33,7 +33,7 @@ header{height:72px;border-bottom:1px solid var(--line);display:flex;align-items:
 </div><div class="notice">Comissão bruta = VGV × % comissão (ou override manual). Imposto previsto = comissão bruta × percentual informado. Líquido previsto = comissão bruta − imposto.</div><div class="form-actions"><button>Salvar venda</button></div><p id="saleMessage" class="muted"></p></form></div></section>
 <section id="tab-admins" class="hidden"><div class="panel"><h2>Administradores</h2><form id="adminForm"><div class="grid"><div class="field"><label>Nome</label><input name="name" required></div><div class="field"><label>E-mail</label><input name="email" type="email" required></div><div class="field"><label>Senha (mínimo 12 caracteres)</label><input name="password" type="password" minlength="12" required></div></div><div class="form-actions"><button>Cadastrar administrador</button></div></form><div id="adminList" style="margin-top:20px"></div></div></section>
 </section></main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
 <script>
 const $=s=>document.querySelector(s);let lookups={brokerages:[],brokers:[],builders:[]},sales=[];
 const supabaseClient=window.supabase.createClient('https://onspunarilnyylvjxacs.supabase.co','sb_publishable_ndBT9AvNuVgLMjCm_8S2ng_gEAG4cyV',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
