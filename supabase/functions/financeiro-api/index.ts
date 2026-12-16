@@ -167,6 +167,15 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       }); return { ok: true, id };
     }
 
+    case "sales.setCefSigned": {
+      const id = positiveId(body.saleId); const cefSigned = body.cefSigned === true;
+      const result = await db.begin(async tx => {
+        const rows = await tx`UPDATE financeiro.sales SET cef_signed = ${cefSigned}, updated_at = NOW() WHERE id = ${id} AND cef_signed IS DISTINCT FROM ${cefSigned} RETURNING id`;
+        if (!rows.length) { const exists = await tx`SELECT id FROM financeiro.sales WHERE id = ${id}`; if (!exists.length) throw new HttpError(404, "Venda não encontrada."); return { id, unchanged: true }; }
+        await audit(tx, admin.id, "update", "sale", id, { cefSigned }); return { id, unchanged: false };
+      }); return { ok: true, ...result };
+    }
+
     case "sales.markCefSigned": {
       const id = positiveId(body.saleId);
       const result = await db.begin(async tx => {
