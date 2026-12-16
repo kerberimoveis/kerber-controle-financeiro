@@ -4,15 +4,18 @@ Sistema privado da Kerber Imóveis para controle de vendas, comissões previstas
 
 ## Arquitetura
 
-- **GitHub Pages:** hospeda a interface estática em `public/`.
+- **Supabase Edge Function `financeiro-site`:** hospeda a interface web.
 - **Supabase Auth:** login, sessão e gerenciamento de credenciais dos administradores.
 - **Supabase Edge Function `financeiro-api`:** API e regras de negócio.
 - **Supabase PostgreSQL:** dados no schema privado `financeiro`.
-- **Supabase Storage:** poderá ser usado futuramente para anexos de notas fiscais.
 
-O sistema não depende de Render, Node.js/Express ou de um banco PostgreSQL externo. O projeto Supabase utilizado é `kerber-indicadores-comerciais`; os dados financeiros permanecem isolados no schema `financeiro`. Não adicionar esse schema aos schemas expostos pelo PostgREST: a Edge Function acessa o banco diretamente pelo segredo interno `SUPABASE_DB_URL`.
+O sistema não depende de Render, GitHub Pages, Node.js/Express ou de um banco PostgreSQL externo. O repositório GitHub permanece privado. O projeto Supabase utilizado é `kerber-indicadores-comerciais`; os dados financeiros permanecem isolados no schema `financeiro`. Não adicionar esse schema aos schemas expostos pelo PostgREST: a Edge Function acessa o banco diretamente pelo segredo interno `SUPABASE_DB_URL`.
 
-## Funcionalidades atuais
+## Acesso ao sistema
+
+URL: https://onspunarilnyylvjxacs.supabase.co/functions/v1/financeiro-site
+
+## Funcionalidades
 
 - Acesso exclusivo de administradores autorizados.
 - Quatro imobiliárias fixas: Canoas, Porto Alegre, Porto Alegre ZS e Viamão.
@@ -24,10 +27,10 @@ O sistema não depende de Render, Node.js/Express ou de um banco PostgreSQL exte
 
 ## Primeiro administrador
 
-O projeto ainda não tinha administradores nem usuários Auth quando a migração começou. Para habilitar o primeiro acesso:
+No início da migração, o schema financeiro não tinha administradores nem usuários Auth. Para habilitar o primeiro acesso:
 
 1. No Supabase Dashboard, abra **Authentication → Users → Add user**.
-2. Crie o primeiro usuário com o e-mail e uma senha forte (mínimo 12 caracteres) e confirme o e-mail.
+2. Crie o primeiro usuário com o e-mail desejado e uma senha forte (mínimo 12 caracteres) e confirme o e-mail.
 3. No SQL Editor do mesmo projeto, execute o comando abaixo, substituindo nome e e-mail pelos dados usados no Auth:
 
 ```sql
@@ -40,15 +43,12 @@ ON CONFLICT (auth_user_id) DO NOTHING;
 
 Depois disso, o administrador poderá entrar no site e cadastrar os demais pela aba **Administradores**. Não existe cadastro público. Um usuário Auth que não esteja vinculado a um registro ativo em `financeiro.administrators` não tem acesso à API financeira.
 
-## Publicação no GitHub Pages
+## Edge Functions
 
-O workflow `.github/workflows/pages.yml` publica automaticamente o conteúdo da pasta `public/` quando há alterações na branch `main`. Nas configurações do repositório, em **Settings → Pages**, selecione **GitHub Actions** como fonte, se ainda não estiver configurado.
+- `financeiro-site`: interface pública de login, sem acesso direto ao banco; versão atual 2.
+- `financeiro-api`: API privada, exige JWT válido e verifica vínculo com administrador ativo.
 
-URL esperada: https://kerberimoveis.github.io/kerber-controle-financeiro/
-
-## Edge Function
-
-A função `financeiro-api` está implantada no projeto Supabase com validação JWT habilitada. Ela utiliza as variáveis internas padrão do Supabase, incluindo `SUPABASE_DB_URL` e a chave secreta do projeto, que nunca são incluídas no frontend ou no GitHub.
+As funções utilizam variáveis internas padrão do Supabase, incluindo `SUPABASE_DB_URL` e a chave secreta do projeto. Nenhuma chave secreta é incluída no frontend ou no GitHub.
 
 ## Desenvolvimento e testes
 
@@ -58,4 +58,4 @@ Os testes locais de regras financeiras usam Node.js:
 npm test
 ```
 
-O backend de produção é executado pelo Supabase Edge Runtime (Deno), não pelo Node.js.
+O backend de produção é executado pelo Supabase Edge Runtime (Deno).
