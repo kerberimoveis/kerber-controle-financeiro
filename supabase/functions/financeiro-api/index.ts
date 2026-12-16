@@ -273,6 +273,23 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       }
     }
 
+    case "admins.password": {
+      const id = positiveId(body.adminId);
+      const password = String(body.password || "");
+      if (password.length < 12 || password.length > 128) {
+        throw new HttpError(400, "A nova senha deve ter entre 12 e 128 caracteres.");
+      }
+      const rows = await db`SELECT id, auth_user_id, email FROM financeiro.administrators WHERE id = ${id} LIMIT 1`;
+      if (!rows.length) throw new HttpError(404, "Administrador não encontrado.");
+      if (!rows[0].auth_user_id) throw new HttpError(409, "Este administrador ainda não está vinculado a uma conta de autenticação.");
+      const { error } = await authAdmin.auth.admin.updateUserById(rows[0].auth_user_id, { password });
+      if (error) throw new HttpError(400, error.message || "Não foi possível alterar a senha.");
+      await db.begin(async tx => {
+        await audit(tx, admin.id, "password_reset", "administrator", id, { email: rows[0].email });
+      });
+      return { ok: true };
+    }
+
     case "admins.toggle": {
       const id = positiveId(body.adminId);
       const active = body.active === true;
