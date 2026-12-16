@@ -9,11 +9,11 @@ Sistema privado da Kerber Imóveis para controle de vendas, comissões previstas
 - **Supabase Edge Function `financeiro-api`:** API e regras de negócio.
 - **Supabase PostgreSQL:** dados no schema privado `financeiro`.
 
-O sistema não depende de Render, GitHub Pages, Node.js/Express ou de um banco PostgreSQL externo. O repositório GitHub permanece privado. O projeto Supabase utilizado é `kerber-indicadores-comerciais`; os dados financeiros permanecem isolados no schema `financeiro`. Não adicionar esse schema aos schemas expostos pelo PostgREST: a Edge Function acessa o banco diretamente pelo segredo interno `SUPABASE_DB_URL`.
+O sistema não depende de Render, GitHub Pages, Node.js/Express ou de um banco PostgreSQL externo. O Netlify publica apenas os arquivos estáticos; autenticação, API e dados permanecem no Supabase. O repositório GitHub permanece privado. O projeto Supabase utilizado é `kerber-indicadores-comerciais`; os dados financeiros permanecem isolados no schema `financeiro`. Não adicionar esse schema aos schemas expostos pelo PostgREST: a Edge Function acessa o banco diretamente pelo segredo interno `SUPABASE_DB_URL`.
 
 ## Acesso ao sistema
 
-URL: https://onspunarilnyylvjxacs.supabase.co/functions/v1/financeiro-site
+URL: será definida após criar o site no Netlify.
 
 ## Funcionalidades
 
