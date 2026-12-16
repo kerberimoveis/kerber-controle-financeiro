@@ -45,7 +45,7 @@ Depois disso, o administrador poderá entrar no site e cadastrar os demais pela 
 
 ## Edge Functions
 
-- `financeiro-site`: interface pública de login, sem acesso direto ao banco; versão atual 2.
+- `financeiro-site`: interface pública de login, sem acesso direto ao banco; versão atual 3.
 - `financeiro-api`: API privada, exige JWT válido e verifica vínculo com administrador ativo.
 
 As funções utilizam variáveis internas padrão do Supabase, incluindo `SUPABASE_DB_URL` e a chave secreta do projeto. Nenhuma chave secreta é incluída no frontend ou no GitHub.
