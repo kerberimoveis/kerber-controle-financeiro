@@ -23,15 +23,19 @@ if (process.env.NODE_ENV === 'production') {
 }
 const pool = new pg.Pool({
   connectionString: databaseUrl,
-  options: '-c search_path=financeiro,public',
+  options: '-c search_path=financeiro',
   ...(process.env.NODE_ENV === 'production' ? { ssl: { rejectUnauthorized: true } } : {})
 });
+const sessionSecret = process.env.SESSION_SECRET;
+if (process.env.NODE_ENV === 'production' && (!sessionSecret || sessionSecret.length < 32)) {
+  throw new Error('SESSION_SECRET é obrigatória em produção e deve ter pelo menos 32 caracteres.');
+}
 const PgSession = connectPgSimple(session);
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: '1mb' }));
 app.use(session({
   store: new PgSession({ pool, schemaName: 'financeiro', tableName: 'user_sessions', createTableIfMissing: true }),
-  secret: process.env.SESSION_SECRET || 'development-only-change-me',
+  secret: sessionSecret || 'development-only-change-me',
   resave: false, saveUninitialized: false,
   cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 8 * 60 * 60 * 1000 }
 }));
