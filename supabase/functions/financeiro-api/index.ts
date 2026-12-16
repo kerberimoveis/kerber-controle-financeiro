@@ -244,6 +244,36 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       return { ok: true, id: result.id };
     }
 
+    case "settings.get": {
+      const rows = await db`SELECT setting_key, setting_value FROM financeiro.system_settings ORDER BY setting_key`;
+      const settings: Record<string, unknown> = {};
+      for (const row of rows) settings[row.setting_key] = row.setting_value;
+      return { settings: { company_name: settings.company_name ?? "Kerber Imóveis", default_tax_rate: settings.default_tax_rate ?? 0, report_email: settings.report_email ?? "kerberimoveis@gmail.com", report_timezone: settings.report_timezone ?? "America/Sao_Paulo" } };
+    }
+
+    case "settings.update": {
+      const input = body.settings || {};
+      const allowed = new Set(["company_name", "default_tax_rate", "report_email", "report_timezone"]);
+      const entries = Object.entries(input);
+      if (!entries.length) throw new HttpError(400, "Nenhuma configuração foi informada.");
+      for (const [key] of entries) if (!allowed.has(key)) throw new HttpError(400, "Configuração não permitida: " + key);
+      const normalized: Record<string, unknown> = {};
+      for (const [key, raw] of entries) {
+        if (key === "company_name") { const value = String(raw ?? "").trim(); if (!value || value.length > 120) throw new HttpError(400, "Nome da empresa inválido."); normalized[key] = value; }
+        else if (key === "default_tax_rate") normalized[key] = numeric(raw, "Percentual padrão de imposto", 0, 100);
+        else if (key === "report_email") { const value = String(raw ?? "").trim().toLowerCase(); if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value)) throw new HttpError(400, "E-mail de relatórios inválido."); normalized[key] = value; }
+        else if (key === "report_timezone") { const value = String(raw ?? "").trim(); try { new Intl.DateTimeFormat("pt-BR", { timeZone: value }); } catch { throw new HttpError(400, "Fuso horário inválido."); } normalized[key] = value; }
+      }
+      await db.begin(async tx => {
+        for (const [key, value] of Object.entries(normalized)) {
+          await tx`INSERT INTO financeiro.system_settings (setting_key, setting_value, description, updated_by, updated_at)
+            VALUES (${key}, ${JSON.stringify(value)}::jsonb, ${"Configuração geral: " + key}, ${admin.id}, NOW())
+            ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value, description = EXCLUDED.description, updated_by = EXCLUDED.updated_by, updated_at = NOW()`;
+          await audit(tx, admin.id, "update", "system_settings", null, { settingKey: key, value });
+        }
+      });
+      return { ok: true, settings: normalized };
+    }
     case "summary": {
       const [sales, invoices] = await Promise.all([
         db`SELECT COUNT(*)::int AS sales_count,
