@@ -261,7 +261,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       for (const [key, raw] of entries) {
         if (key === "company_name") { const value = String(raw ?? "").trim(); if (!value || value.length > 120) throw new HttpError(400, "Nome da empresa inválido."); normalized[key] = value; }
         else if (key === "default_tax_rate") normalized[key] = numeric(raw, "Percentual padrão de imposto", 0, 100);
-        else if (key === "report_email") { const value = String(raw ?? "").trim().toLowerCase(); if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value)) throw new HttpError(400, "E-mail de relatórios inválido."); normalized[key] = value; }
+        else if (key === "report_email") { const value = String(raw ?? "").trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw new HttpError(400, "E-mail de relatórios inválido."); normalized[key] = value; }
         else if (key === "report_timezone") { const value = String(raw ?? "").trim(); try { new Intl.DateTimeFormat("pt-BR", { timeZone: value }); } catch { throw new HttpError(400, "Fuso horário inválido."); } normalized[key] = value; }
       }
       await db.begin(async tx => {
