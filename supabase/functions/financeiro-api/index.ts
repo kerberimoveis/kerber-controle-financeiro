@@ -140,13 +140,29 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
              cef_signed, gvv, commission_rate, gross_commission_override, expected_tax_rate)
           VALUES
             (${x.signatureDate}, ${brokerageId}, ${brokerId}, ${clientName}, ${builderId},
-             ${development}, ${x.cefSigned === true}, ${gvv}, ${commissionRate}, ${override}, ${expectedTaxRate})
+             ${development}, FALSE, ${gvv}, ${commissionRate}, ${override}, ${expectedTaxRate})
           RETURNING id
         `;
         await audit(tx, admin.id, "create", "sale", Number(inserted[0].id), { clientName });
         return inserted[0];
       });
       return { id: result.id };
+    }
+
+    case "sales.markCefSigned": {
+      const id = positiveId(body.saleId);
+      const result = await db.begin(async tx => {
+        const updated = await tx`UPDATE financeiro.sales SET cef_signed = TRUE, updated_at = NOW()
+          WHERE id = ${id} AND cef_signed = FALSE RETURNING id`;
+        if (!updated.length) {
+          const exists = await tx`SELECT id FROM financeiro.sales WHERE id = ${id}`;
+          if (!exists.length) throw new HttpError(404, "Venda não encontrada.");
+          return { id, alreadySigned: true };
+        }
+        await audit(tx, admin.id, "update", "sale", id, { cefSigned: true });
+        return { id, alreadySigned: false };
+      });
+      return { ok: true, ...result };
     }
 
     case "invoices.create": {
