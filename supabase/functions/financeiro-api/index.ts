@@ -248,12 +248,12 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       const rows = await db`SELECT setting_key, setting_value FROM financeiro.system_settings ORDER BY setting_key`;
       const settings: Record<string, unknown> = {};
       for (const row of rows) settings[row.setting_key] = row.setting_value;
-      return { settings: { company_name: settings.company_name ?? "Kerber Imóveis", default_tax_rate: settings.default_tax_rate ?? 0, report_email: settings.report_email ?? "kerberimoveis@gmail.com", report_timezone: settings.report_timezone ?? "America/Sao_Paulo" } };
+      return { settings: { ...settings, company_name: settings.company_name ?? "Kerber Imóveis", default_tax_rate: settings.default_tax_rate ?? 0, report_email: settings.report_email ?? "kerberimoveis@gmail.com", report_timezone: settings.report_timezone ?? "America/Sao_Paulo" } };
     }
 
     case "settings.update": {
       const input = body.settings || {};
-      const allowed = new Set(["company_name", "default_tax_rate", "report_email", "report_timezone"]);
+      const allowed = new Set(["company_name","default_tax_rate","report_email","report_timezone","system_name","logo_url","brand_primary_color","brand_secondary_color","pdf_header","pdf_footer","pdf_fields","report_default_filters","report_brokerages","report_export_format","report_default_period","invoice_required_fields","invoice_notifications","invoice_categories_notes","invoice_followup_days","decimal_places","rounding_mode","session_timeout_minutes"]);
       const entries = Object.entries(input);
       if (!entries.length) throw new HttpError(400, "Nenhuma configuração foi informada.");
       for (const [key] of entries) if (!allowed.has(key)) throw new HttpError(400, "Configuração não permitida: " + key);
@@ -275,6 +275,31 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       });
       return { ok: true, settings: normalized };
     }
+    case "catalog.list": {
+      const type=String(body.type||"");
+      if(type==="brokerages")return await db`SELECT id,name,active FROM financeiro.brokerages ORDER BY name`;
+      if(type==="brokers")return await db`SELECT b.id,b.name,b.brokerage_id,b.active,br.name AS brokerage_name FROM financeiro.brokers b JOIN financeiro.brokerages br ON br.id=b.brokerage_id ORDER BY b.name`;
+      if(type==="builders")return await db`SELECT id,name,active,default_commission_rate FROM financeiro.builders ORDER BY name`;
+      if(type==="developments")return await db`SELECT d.id,d.name,d.builder_id,d.active,b.name AS builder_name FROM financeiro.developments d JOIN financeiro.builders b ON b.id=d.builder_id ORDER BY b.name,d.name`;
+      if(type==="invoice_categories")return await db`SELECT id,name,active FROM financeiro.invoice_categories ORDER BY name`;
+      throw new HttpError(400,"Tipo de cadastro inválido.");
+    }
+    case "catalog.save": {
+      const type=String(body.type||""),x=body.item||{},id=x.id?positiveId(x.id):null,name=String(x.name||"").trim();
+      if(!name||name.length>160)throw new HttpError(400,"Informe um nome válido.");
+      let r:any;
+      if(type==="brokerages")r=await db.begin(async tx=>{const q=id?await tx`UPDATE financeiro.brokerages SET name=${name} WHERE id=${id} RETURNING id`:await tx`INSERT INTO financeiro.brokerages(name) VALUES(${name}) RETURNING id`;if(!q.length)throw new HttpError(404,"Imobiliária não encontrada.");await audit(tx,admin.id,id?"update":"create","brokerage",Number(q[0].id),{name});return q[0]});
+      else if(type==="brokers"){const brokerageId=positiveId(x.brokerage_id);const ok=await db`SELECT id FROM financeiro.brokerages WHERE id=${brokerageId} AND active`;if(!ok.length)throw new HttpError(400,"Imobiliária inválida.");r=await db.begin(async tx=>{const q=id?await tx`UPDATE financeiro.brokers SET name=${name},brokerage_id=${brokerageId} WHERE id=${id} RETURNING id`:await tx`INSERT INTO financeiro.brokers(name,brokerage_id) VALUES(${name},${brokerageId}) RETURNING id`;if(!q.length)throw new HttpError(404,"Corretor não encontrado.");await audit(tx,admin.id,id?"update":"create","broker",Number(q[0].id),{name,brokerageId});return q[0]})}
+      else if(type==="builders"){const rate=x.default_commission_rate===""||x.default_commission_rate==null?null:numeric(x.default_commission_rate,"Comissão padrão",0,100);r=await db.begin(async tx=>{const q=id?await tx`UPDATE financeiro.builders SET name=${name},default_commission_rate=${rate} WHERE id=${id} RETURNING id`:await tx`INSERT INTO financeiro.builders(name,default_commission_rate) VALUES(${name},${rate}) RETURNING id`;if(!q.length)throw new HttpError(404,"Construtora não encontrada.");await audit(tx,admin.id,id?"update":"create","builder",Number(q[0].id),{name,defaultCommissionRate:rate});return q[0]})}
+      else if(type==="developments"){const builderId=positiveId(x.builder_id);const ok=await db`SELECT id FROM financeiro.builders WHERE id=${builderId} AND active`;if(!ok.length)throw new HttpError(400,"Construtora inválida.");r=await db.begin(async tx=>{const q=id?await tx`UPDATE financeiro.developments SET name=${name},builder_id=${builderId},updated_at=NOW() WHERE id=${id} RETURNING id`:await tx`INSERT INTO financeiro.developments(name,builder_id) VALUES(${name},${builderId}) RETURNING id`;if(!q.length)throw new HttpError(404,"Empreendimento não encontrado.");await audit(tx,admin.id,id?"update":"create","development",Number(q[0].id),{name,builderId});return q[0]})}
+      else if(type==="invoice_categories")r=await db.begin(async tx=>{const q=id?await tx`UPDATE financeiro.invoice_categories SET name=${name},updated_at=NOW() WHERE id=${id} RETURNING id`:await tx`INSERT INTO financeiro.invoice_categories(name) VALUES(${name}) RETURNING id`;if(!q.length)throw new HttpError(404,"Categoria não encontrada.");await audit(tx,admin.id,id?"update":"create","invoice_category",Number(q[0].id),{name});return q[0]});
+      else throw new HttpError(400,"Tipo de cadastro inválido.");return {ok:true,id:r.id};
+    }
+    case "catalog.toggle": {
+      const type=String(body.type||""),id=positiveId(body.id),active=body.active===true;const tables:Record<string,string>={brokerages:"brokerages",brokers:"brokers",builders:"builders",developments:"developments",invoice_categories:"invoice_categories"};const table=tables[type];if(!table)throw new HttpError(400,"Tipo inválido.");
+      const rows=await db.begin(async tx=>{const q=await tx.unsafe("UPDATE financeiro."+table+" SET active=$1"+(["developments","invoice_categories"].includes(table)?",updated_at=NOW()":"")+" WHERE id=$2 RETURNING id",[active,id]);if(!q.length)throw new HttpError(404,"Cadastro não encontrado.");await audit(tx,admin.id,"update",type,id,{active});return q[0]});return {ok:true,id:rows.id};
+    }
+    case "audit.list": return await db`SELECT a.id,a.action,a.entity_type,a.entity_id,a.details,a.created_at,ad.name AS administrator_name FROM financeiro.audit_log a LEFT JOIN financeiro.administrators ad ON ad.id=a.administrator_id ORDER BY a.created_at DESC LIMIT 300`;
     case "summary": {
       const [sales, invoices] = await Promise.all([
         db`SELECT COUNT(*)::int AS sales_count,
