@@ -54,6 +54,7 @@ header{height:72px;border-bottom:1px solid var(--line);display:flex;align-items:
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1"></script>
 <script>
 const $=s=>document.querySelector(s);let lookups={brokerages:[],brokers:[],builders:[]},sales=[];
+let settingsCache={},catalogRows=[];
 const supabaseClient=window.supabase.createClient('https://onspunarilnyylvjxacs.supabase.co','sb_publishable_ndBT9AvNuVgLMjCm_8S2ng_gEAG4cyV',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
 const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});const formatDate=v=>{if(!v)return '—';const p=String(v).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:'—'};
@@ -103,7 +104,7 @@ $("#settingsForm").addEventListener("submit",async event=>{
  }catch(error){message.textContent=error.message}finally{button.disabled=false}
 });
 
-let settingsCache={},catalogRows=[];
+
 let inactivityTimer=null;function startSessionTimeout(){if(inactivityTimer)clearTimeout(inactivityTimer);const minutes=Math.max(5,Math.min(1440,Number(settingsCache.session_timeout_minutes)||60));const reset=()=>{if(inactivityTimer)clearTimeout(inactivityTimer);inactivityTimer=setTimeout(async()=>{await supabaseClient.auth.signOut();alert('Sua sessão foi encerrada por inatividade. Entre novamente.');location.reload()},minutes*60000)};['click','keydown','mousemove','scroll','touchstart'].forEach(ev=>document.addEventListener(ev,reset,{passive:true}));reset()}
 function showSettingsHome(){document.querySelectorAll('.settings-section').forEach(x=>x.classList.add('hidden'));$('.settings-home').classList.remove('hidden');$('#pageTitle').textContent='Configurações';$('#pageSubtitle').textContent='';$('#backButton').classList.add('hidden')}
 function showSettingsSection(name){$('.settings-home').classList.add('hidden');document.querySelectorAll('.settings-section').forEach(x=>x.classList.add('hidden'));$('#settings-'+name).classList.remove('hidden');$('#pageTitle').textContent=({catalogs:'Cadastros básicos',finance:'Regras financeiras',invoices:'Notas fiscais',branding:'Personalização',reports:'Relatórios',security:'Segurança e auditoria'})[name]||'Configurações';$('#pageSubtitle').textContent='';$('#backButton').classList.remove('hidden');$('#backButton').onclick=showSettingsHome;if(name==='catalogs')loadCatalog();if(name==='security')loadAudit()}
