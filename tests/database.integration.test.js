@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import pg from 'pg';
 
 const { Pool } = pg;
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new Pool({ connectionString: process.env.DATABASE_URL, options: '-c search_path=financeiro' });
 
 test('PostgreSQL: duas notas independentes, transições e confirmação de pagamento', async () => {
   await pool.query(await fs.readFile(new URL('../schema.sql', import.meta.url), 'utf8'));
