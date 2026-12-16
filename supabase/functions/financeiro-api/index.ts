@@ -18,10 +18,12 @@ const allowedOrigins = new Set([
   "http://localhost:5500",
   "http://127.0.0.1:5500",
 ]);
+function isAllowedOrigin(origin: string) {
+  return allowedOrigins.has(origin) || /^https:\/\/[a-z0-9-]+\.netlify\.app$/i.test(origin);
+}
 function cors(req: Request) {
   const origin = req.headers.get("origin") || "";
-  const isNetlifyOrigin = /^https:\/\/[a-z0-9-]+\.netlify\.app$/i.test(origin);
-  const allow = allowedOrigins.has(origin) || isNetlifyOrigin ? origin : "https://kerberimoveis.github.io";
+  const allow = isAllowedOrigin(origin) ? origin : "https://kerberimoveis.github.io";
   return {
     "Access-Control-Allow-Origin": allow,
     "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
@@ -298,7 +300,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return Response.json({ error: "Método não permitido." }, { status: 405, headers });
   try {
     const origin = req.headers.get("origin");
-    if (origin && !allowedOrigins.has(origin)) throw new HttpError(403, "Origem não autorizada.");
+    if (origin && !isAllowedOrigin(origin)) throw new HttpError(403, "Origem não autorizada.");
     const admin = await authenticate(req);
     const body = await req.json().catch(() => ({}));
     const result = await handle(String(body.action || ""), body, admin);
