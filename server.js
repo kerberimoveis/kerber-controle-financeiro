@@ -63,7 +63,7 @@ app.get('/api/lookups', requireAuth, async (_req,res) => {
 });
 app.get('/api/sales', requireAuth, async (_req,res) => {
   const q = await pool.query(`SELECT s.*, br.name AS brokerage_name, b.name AS broker_name, bu.name AS builder_name,
-    COALESCE((SELECT json_agg(json_build_object('id',i.id,'slot',i.invoice_slot,'date',i.invoice_date,'number',i.invoice_number,'gross',i.gross_amount,'taxRate',i.tax_rate,'net',CASE WHEN i.gross_amount IS NULL OR i.tax_rate IS NULL THEN NULL ELSE round(i.gross_amount*(1-i.tax_rate/100),2) END,'receivedAt',i.received_at,'paid',i.paid) ORDER BY i.invoice_slot) FROM invoices i WHERE i.sale_id=s.id),'[]'::json) AS invoices
+    COALESCE((SELECT json_agg(json_build_object('id',i.id,'slot',i.invoice_slot,'date',i.invoice_date,'number',i.invoice_number,'gross',i.gross_amount,'taxRate',i.tax_rate,'status',i.status,'net',CASE WHEN i.gross_amount IS NULL OR i.tax_rate IS NULL THEN NULL ELSE round(i.gross_amount*(1-i.tax_rate/100),2) END,'receivedAt',i.received_at,'paid',i.paid) ORDER BY i.invoice_slot) FROM invoices i WHERE i.sale_id=s.id),'[]'::json) AS invoices
     FROM sales s JOIN brokerages br ON br.id=s.brokerage_id LEFT JOIN brokers b ON b.id=s.broker_id LEFT JOIN builders bu ON bu.id=s.builder_id ORDER BY s.signature_date DESC,s.id DESC`);
   res.json(q.rows);
 });
@@ -77,20 +77,40 @@ app.post('/api/sales', requireAuth, async (req,res) => {
   res.status(201).json({id:q.rows[0].id});
 });
 app.post('/api/sales/:id/invoices', requireAuth, async (req,res) => {
-  const saleId=Number(req.params.id), x=req.body;
-  const q=await pool.query(`INSERT INTO invoices (sale_id,invoice_slot,invoice_date,invoice_number,gross_amount,tax_rate)
-    VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-    [saleId,Number(x.slot),x.date||null,x.number||null,x.gross===''||x.gross==null?null:Number(x.gross),x.taxRate===''||x.taxRate==null?null:Number(x.taxRate)]);
-  await audit(req.session.admin.id,'create','invoice',q.rows[0].id,{saleId,slot:x.slot});
+ const saleId=Number(req.params.id), slot=Number(req.body.slot);
+ if (!Number.isInteger(saleId)||saleId<1||![1,2].includes(slot)) return res.status(400).json({error:'Venda ou posição da nota inválida.'});
+ const sale=await pool.query('SELECT id FROM sales WHERE id=$1',[saleId]);
+ if (!sale.rowCount) return res.status(404).json({error:'Venda não encontrada.'});
+ try {
+  const q=await pool.query("INSERT INTO invoices (sale_id,invoice_slot,status) VALUES ($1,$2,'aguardando_pedido') RETURNING id",[saleId,slot]);
+  await audit(req.session.admin.id,'create','invoice',q.rows[0].id,{saleId,slot});
   res.status(201).json({id:q.rows[0].id});
+ } catch(err) { if(err.code==='23505') return res.status(409).json({error:'Esta posição de nota já foi cadastrada para a venda.'}); throw err; }
+});
+app.patch('/api/invoices/:id', requireAuth, async (req,res) => {
+ const id=Number(req.params.id), x=req.body, allowed=['aguardando_pedido','pedido_recebido','nota_emitida','aguardando_pagamento'];
+ if(!Number.isInteger(id)||id<1) return res.status(400).json({error:'Nota inválida.'});
+ if(x.status&&!allowed.includes(x.status)) return res.status(400).json({error:'Status inválido. Use a confirmação de recebimento para marcar como paga.'});
+ const current=await pool.query('SELECT id,sale_id,status,paid FROM invoices WHERE id=$1',[id]);
+ if(!current.rowCount) return res.status(404).json({error:'Nota não encontrada.'});
+ if(current.rows[0].paid) return res.status(409).json({error:'Uma nota paga não pode ser alterada.'});
+ const date=x.date||null, number=String(x.number||'').trim()||null;
+ const gross=x.gross===''||x.gross==null?null:Number(x.gross), tax=x.taxRate===''||x.taxRate==null?null:Number(x.taxRate);
+ if(gross!==null&&(!Number.isFinite(gross)||gross<0)) return res.status(400).json({error:'Valor da nota inválido.'});
+ if(tax!==null&&(!Number.isFinite(tax)||tax<0||tax>100)) return res.status(400).json({error:'Imposto deve estar entre 0 e 100%.'});
+ const status=x.status||current.rows[0].status;
+ if(['nota_emitida','aguardando_pagamento'].includes(status)&&(!date||!number||gross===null||tax===null)) return res.status(400).json({error:'Para registrar a nota emitida, informe data, número, valor e imposto.'});
+ const q=await pool.query("UPDATE invoices SET invoice_date=$1,invoice_number=$2,gross_amount=$3,tax_rate=$4,status=$5,updated_at=NOW() WHERE id=$6 RETURNING id,sale_id,status",[date,number,gross,tax,status,id]);
+ await audit(req.session.admin.id,'update','invoice',id,{saleId:q.rows[0].sale_id,status,date,number,gross,taxRate:tax});
+ res.json({ok:true,status:q.rows[0].status});
 });
 app.post('/api/invoices/:id/paid', requireAuth, async (req,res) => {
-  const date=req.body.receivedAt;
-  if (!date) return res.status(400).json({error:'Informe a data de recebimento.'});
-  const q=await pool.query('UPDATE invoices SET paid=TRUE,received_at=$1,updated_at=NOW() WHERE id=$2 RETURNING id,sale_id', [date,Number(req.params.id)]);
-  if (!q.rowCount) return res.status(404).json({error:'Nota não encontrada.'});
-  await audit(req.session.admin.id,'mark_paid','invoice',q.rows[0].id,{saleId:q.rows[0].sale_id,receivedAt:date});
-  res.json({ok:true});
+ const date=req.body.receivedAt;
+ if(!date||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return res.status(400).json({error:'Informe uma data de recebimento válida.'});
+ const q=await pool.query("UPDATE invoices SET paid=TRUE,status='paga',received_at=$1,updated_at=NOW() WHERE id=$2 AND paid=FALSE AND invoice_date IS NOT NULL AND invoice_number IS NOT NULL AND gross_amount IS NOT NULL AND tax_rate IS NOT NULL RETURNING id,sale_id",[date,Number(req.params.id)]);
+ if(!q.rowCount) return res.status(409).json({error:'Nota não encontrada, já paga ou ainda sem os dados completos de emissão.'});
+ await audit(req.session.admin.id,'mark_paid','invoice',q.rows[0].id,{saleId:q.rows[0].sale_id,receivedAt:date});
+ res.json({ok:true});
 });
 app.get('/api/summary', requireAuth, async (_req,res) => {
   const q=await pool.query(`SELECT COUNT(*)::int AS sales_count,
