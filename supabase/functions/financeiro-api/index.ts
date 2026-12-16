@@ -20,7 +20,8 @@ const allowedOrigins = new Set([
 ]);
 function cors(req: Request) {
   const origin = req.headers.get("origin") || "";
-  const allow = allowedOrigins.has(origin) ? origin : "https://kerberimoveis.github.io";
+  const isNetlifyOrigin = /^https:\/\/[a-z0-9-]+\.netlify\.app$/i.test(origin);
+  const allow = allowedOrigins.has(origin) || isNetlifyOrigin ? origin : "https://kerberimoveis.github.io";
   return {
     "Access-Control-Allow-Origin": allow,
     "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
