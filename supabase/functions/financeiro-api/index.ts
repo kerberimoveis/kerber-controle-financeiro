@@ -1,0 +1,312 @@
+import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import postgres from "npm:postgres@3.4.7";
+
+const PROJECT_URL = Deno.env.get("SUPABASE_URL")!;
+const DB_URL = Deno.env.get("SUPABASE_DB_URL")!;
+const secretMap = Deno.env.get("SUPABASE_SECRET_KEYS");
+const SECRET_KEY = secretMap ? JSON.parse(secretMap).default : Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+if (!PROJECT_URL || !DB_URL || !SECRET_KEY) throw new Error("Configuração Supabase incompleta.");
+
+const authAdmin = createClient(PROJECT_URL, SECRET_KEY, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+});
+const db = postgres(DB_URL, { max: 1, prepare: false, ssl: "require", idle_timeout: 20, connect_timeout: 10 });
+
+const allowedOrigins = new Set([
+  "https://kerberimoveis.github.io",
+  "http://localhost:5500",
+  "http://127.0.0.1:5500",
+]);
+function cors(req: Request) {
+  const origin = req.headers.get("origin") || "";
+  const allow = allowedOrigins.has(origin) ? origin : "https://kerberimoveis.github.io";
+  return {
+    "Access-Control-Allow-Origin": allow,
+    "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin",
+  };
+}
+class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) { super(message); this.status = status; }
+}
+function validDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(value + "T00:00:00.000Z");
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+function positiveId(value: unknown): number {
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n < 1) throw new HttpError(400, "Identificador inválido.");
+  return n;
+}
+function numeric(value: unknown, label: string, min = 0, max = Number.MAX_SAFE_INTEGER): number {
+  const n = Number(value);
+  if (value === null || value === "" || value === undefined || !Number.isFinite(n) || n < min || n > max) {
+    throw new HttpError(400, label + " inválido.");
+  }
+  return n;
+}
+async function authenticate(req: Request) {
+  const header = req.headers.get("authorization") || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!token) throw new HttpError(401, "Sessão não encontrada. Entre novamente.");
+  const { data, error } = await authAdmin.auth.getUser(token);
+  if (error || !data.user) throw new HttpError(401, "Sessão inválida ou expirada.");
+  const rows = await db`
+    SELECT id, auth_user_id, name, email
+    FROM financeiro.administrators
+    WHERE auth_user_id = ${data.user.id} AND active = TRUE
+    LIMIT 1
+  `;
+  if (!rows.length) throw new HttpError(403, "Este usuário não está autorizado como administrador da Kerber.");
+  return rows[0];
+}
+async function audit(tx: typeof db, adminId: number, action: string, entityType: string, entityId: number | null = null, details: Record<string, unknown> = {}) {
+  await tx`INSERT INTO financeiro.audit_log (administrator_id, action, entity_type, entity_id, details)
+    VALUES (${adminId}, ${action}, ${entityType}, ${entityId}, ${JSON.stringify(details)}::jsonb)`;
+}
+async function handle(action: string, body: Record<string, any>, admin: any) {
+  switch (action) {
+    case "session":
+      return { authenticated: true, administrator: { id: admin.id, name: admin.name, email: admin.email } };
+
+    case "lookups": {
+      const [brokerages, brokers, builders] = await Promise.all([
+        db`SELECT id, name FROM financeiro.brokerages WHERE active ORDER BY name`,
+        db`SELECT id, brokerage_id, name FROM financeiro.brokers WHERE active ORDER BY name`,
+        db`SELECT id, name FROM financeiro.builders WHERE active ORDER BY name`,
+      ]);
+      return { brokerages, brokers, builders };
+    }
+
+    case "sales.list": {
+      const rows = await db`
+        SELECT s.*, br.name AS brokerage_name, b.name AS broker_name, bu.name AS builder_name,
+          COALESCE((
+            SELECT json_agg(json_build_object(
+              'id', i.id, 'slot', i.invoice_slot, 'date', i.invoice_date,
+              'number', i.invoice_number, 'gross', i.gross_amount, 'taxRate', i.tax_rate,
+              'status', i.status,
+              'net', CASE WHEN i.gross_amount IS NULL OR i.tax_rate IS NULL THEN NULL
+                ELSE round(i.gross_amount * (1 - i.tax_rate / 100), 2) END,
+              'receivedAt', i.received_at, 'paid', i.paid
+            ) ORDER BY i.invoice_slot)
+            FROM financeiro.invoices i WHERE i.sale_id = s.id
+          ), '[]'::json) AS invoices
+        FROM financeiro.sales s
+        JOIN financeiro.brokerages br ON br.id = s.brokerage_id
+        LEFT JOIN financeiro.brokers b ON b.id = s.broker_id
+        LEFT JOIN financeiro.builders bu ON bu.id = s.builder_id
+        ORDER BY s.signature_date DESC, s.id DESC
+      `;
+      return rows;
+    }
+
+    case "sales.create": {
+      const x = body.sale || {};
+      if (!validDate(x.signatureDate)) throw new HttpError(400, "Informe uma data de assinatura válida.");
+      const brokerageId = positiveId(x.brokerageId);
+      const brokerId = x.brokerId ? positiveId(x.brokerId) : null;
+      const builderId = x.builderId ? positiveId(x.builderId) : null;
+      const clientName = String(x.clientName || "").trim();
+      const development = String(x.development || "").trim();
+      if (!clientName || !development) throw new HttpError(400, "Cliente e empreendimento são obrigatórios.");
+      const gvv = numeric(x.gvv, "VGV");
+      const commissionRate = numeric(x.commissionRate, "Percentual de comissão");
+      const expectedTaxRate = numeric(x.expectedTaxRate, "Imposto previsto", 0, 100);
+      const override = x.grossCommissionOverride === "" || x.grossCommissionOverride == null
+        ? null : numeric(x.grossCommissionOverride, "Comissão bruta manual");
+      const validBrokerage = await db`SELECT id FROM financeiro.brokerages WHERE id = ${brokerageId} AND active`;
+      if (!validBrokerage.length) throw new HttpError(400, "Imobiliária inválida ou inativa.");
+      if (brokerId) {
+        const validBroker = await db`SELECT id FROM financeiro.brokers WHERE id = ${brokerId} AND brokerage_id = ${brokerageId} AND active`;
+        if (!validBroker.length) throw new HttpError(400, "O corretor selecionado não pertence à imobiliária informada.");
+      }
+      if (builderId) {
+        const validBuilder = await db`SELECT id FROM financeiro.builders WHERE id = ${builderId} AND active`;
+        if (!validBuilder.length) throw new HttpError(400, "Construtora inválida ou inativa.");
+      }
+      const result = await db.begin(async tx => {
+        const inserted = await tx`
+          INSERT INTO financeiro.sales
+            (signature_date, brokerage_id, broker_id, client_name, builder_id, development,
+             cef_signed, gvv, commission_rate, gross_commission_override, expected_tax_rate)
+          VALUES
+            (${x.signatureDate}, ${brokerageId}, ${brokerId}, ${clientName}, ${builderId},
+             ${development}, ${x.cefSigned === true}, ${gvv}, ${commissionRate}, ${override}, ${expectedTaxRate})
+          RETURNING id
+        `;
+        await audit(tx, admin.id, "create", "sale", Number(inserted[0].id), { clientName });
+        return inserted[0];
+      });
+      return { id: result.id };
+    }
+
+    case "invoices.create": {
+      const saleId = positiveId(body.saleId);
+      const slot = Number(body.slot);
+      if (![1, 2].includes(slot)) throw new HttpError(400, "Posição da nota inválida.");
+      const sale = await db`SELECT id FROM financeiro.sales WHERE id = ${saleId}`;
+      if (!sale.length) throw new HttpError(404, "Venda não encontrada.");
+      try {
+        const result = await db.begin(async tx => {
+          const inserted = await tx`
+            INSERT INTO financeiro.invoices (sale_id, invoice_slot, status)
+            VALUES (${saleId}, ${slot}, 'aguardando_pedido') RETURNING id
+          `;
+          await audit(tx, admin.id, "create", "invoice", Number(inserted[0].id), { saleId, slot });
+          return inserted[0];
+        });
+        return { id: result.id };
+      } catch (error) {
+        if ((error as any)?.code === "23505") throw new HttpError(409, "Esta posição de nota já foi cadastrada para a venda.");
+        throw error;
+      }
+    }
+
+    case "invoices.update": {
+      const id = positiveId(body.invoiceId);
+      const x = body.invoice || {};
+      const currentRows = await db`SELECT id, sale_id, status, paid FROM financeiro.invoices WHERE id = ${id}`;
+      if (!currentRows.length) throw new HttpError(404, "Nota não encontrada.");
+      const current = currentRows[0];
+      if (current.paid) throw new HttpError(409, "Uma nota paga não pode ser alterada.");
+      const statuses = ["aguardando_pedido", "pedido_recebido", "nota_emitida", "aguardando_pagamento"];
+      const status = x.status || current.status;
+      if (!statuses.includes(status)) throw new HttpError(400, "Status inválido.");
+      const oldIndex = statuses.indexOf(current.status);
+      const newIndex = statuses.indexOf(status);
+      if (newIndex < oldIndex || newIndex > oldIndex + 1) {
+        throw new HttpError(400, "Avance o fluxo da nota uma etapa por vez; não é permitido voltar etapas.");
+      }
+      const date = x.date || null;
+      const number = String(x.number || "").trim() || null;
+      const gross = x.gross === "" || x.gross == null ? null : numeric(x.gross, "Valor da nota");
+      const tax = x.taxRate === "" || x.taxRate == null ? null : numeric(x.taxRate, "Imposto da nota", 0, 100);
+      if (date && !validDate(date)) throw new HttpError(400, "Data da nota inválida.");
+      if (["nota_emitida", "aguardando_pagamento"].includes(status) && (!date || !number || gross === null || tax === null)) {
+        throw new HttpError(400, "Para registrar a nota emitida, informe data, número, valor e imposto.");
+      }
+      await db.begin(async tx => {
+        await tx`UPDATE financeiro.invoices
+          SET invoice_date = ${date}, invoice_number = ${number}, gross_amount = ${gross},
+              tax_rate = ${tax}, status = ${status}, updated_at = NOW()
+          WHERE id = ${id}`;
+        await audit(tx, admin.id, "update", "invoice", id, {
+          saleId: Number(current.sale_id), status, date, number, gross, taxRate: tax,
+        });
+      });
+      return { ok: true, status };
+    }
+
+    case "invoices.markPaid": {
+      const id = positiveId(body.invoiceId);
+      const receivedAt = body.receivedAt;
+      if (!validDate(receivedAt)) throw new HttpError(400, "Informe uma data de recebimento válida.");
+      const result = await db.begin(async tx => {
+        const updated = await tx`
+          UPDATE financeiro.invoices
+          SET paid = TRUE, status = 'paga', received_at = ${receivedAt}, updated_at = NOW()
+          WHERE id = ${id} AND paid = FALSE AND status = 'aguardando_pagamento'
+            AND invoice_date IS NOT NULL AND invoice_number IS NOT NULL
+            AND gross_amount IS NOT NULL AND tax_rate IS NOT NULL
+          RETURNING id, sale_id
+        `;
+        if (!updated.length) throw new HttpError(409, "Nota não encontrada, já paga ou ainda sem os dados completos de emissão.");
+        await audit(tx, admin.id, "mark_paid", "invoice", id, {
+          saleId: Number(updated[0].sale_id), receivedAt,
+        });
+        return updated[0];
+      });
+      return { ok: true, id: result.id };
+    }
+
+    case "summary": {
+      const [sales, invoices] = await Promise.all([
+        db`SELECT COUNT(*)::int AS sales_count,
+          COALESCE(SUM(COALESCE(gross_commission_override, gvv * commission_rate / 100)), 0) AS gross_expected,
+          COALESCE(SUM(COALESCE(gross_commission_override, gvv * commission_rate / 100) * (1 - expected_tax_rate / 100)), 0) AS net_expected
+          FROM financeiro.sales`,
+        db`SELECT COALESCE(SUM(gross_amount) FILTER (WHERE paid), 0) AS paid_gross,
+          COALESCE(SUM(gross_amount * (1 - tax_rate / 100)) FILTER (WHERE paid), 0) AS paid_net,
+          COUNT(*) FILTER (WHERE paid = FALSE AND invoice_date IS NOT NULL)::int AS pending_invoices
+          FROM financeiro.invoices`,
+      ]);
+      return { ...sales[0], ...invoices[0] };
+    }
+
+    case "admins.list":
+      return await db`SELECT id, name, email, active, created_at FROM financeiro.administrators ORDER BY name`;
+
+    case "admins.create": {
+      const name = String(body.name || "").trim();
+      const email = String(body.email || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12) {
+        throw new HttpError(400, "Informe nome, e-mail válido e senha com pelo menos 12 caracteres.");
+      }
+      const { data, error } = await authAdmin.auth.admin.createUser({
+        email, password, email_confirm: true, user_metadata: { display_name: name },
+      });
+      if (error || !data.user) throw new HttpError(400, error?.message || "Não foi possível criar o usuário.");
+      try {
+        const result = await db.begin(async tx => {
+          const inserted = await tx`
+            INSERT INTO financeiro.administrators (name, email, auth_user_id)
+            VALUES (${name}, ${email}, ${data.user.id}) RETURNING id
+          `;
+          await audit(tx, admin.id, "create", "administrator", Number(inserted[0].id), { email });
+          return inserted[0];
+        });
+        return { id: result.id };
+      } catch (error) {
+        await authAdmin.auth.admin.deleteUser(data.user.id);
+        if ((error as any)?.code === "23505") throw new HttpError(409, "Já existe um administrador com este e-mail.");
+        throw error;
+      }
+    }
+
+    case "admins.toggle": {
+      const id = positiveId(body.adminId);
+      const active = body.active === true;
+      if (id === Number(admin.id) && !active) throw new HttpError(400, "Você não pode desativar sua própria conta.");
+      const result = await db.begin(async tx => {
+        const updated = await tx`
+          UPDATE financeiro.administrators SET active = ${active}, updated_at = NOW()
+          WHERE id = ${id} RETURNING id
+        `;
+        if (!updated.length) throw new HttpError(404, "Administrador não encontrado.");
+        await audit(tx, admin.id, "update", "administrator", id, { active });
+        return updated[0];
+      });
+      return { ok: true, id: result.id };
+    }
+
+    default:
+      throw new HttpError(400, "Operação não reconhecida.");
+  }
+}
+
+Deno.serve(async (req: Request) => {
+  const headers = cors(req);
+  if (req.method === "OPTIONS") return new Response("ok", { headers });
+  if (req.method !== "POST") return Response.json({ error: "Método não permitido." }, { status: 405, headers });
+  try {
+    const origin = req.headers.get("origin");
+    if (origin && !allowedOrigins.has(origin)) throw new HttpError(403, "Origem não autorizada.");
+    const admin = await authenticate(req);
+    const body = await req.json().catch(() => ({}));
+    const result = await handle(String(body.action || ""), body, admin);
+    return Response.json(result, { headers: { ...headers, "Content-Type": "application/json" } });
+  } catch (error) {
+    const status = error instanceof HttpError ? error.status : 500;
+    if (status >= 500) console.error("financeiro-api:", error);
+    return Response.json(
+      { error: error instanceof HttpError ? error.message : "Erro interno do serviço financeiro." },
+      { status, headers: { ...headers, "Content-Type": "application/json" } },
+    );
+  }
+});
