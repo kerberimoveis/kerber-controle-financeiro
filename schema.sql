@@ -110,17 +110,3 @@ ALTER TABLE audit_log ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON ALL TABLES IN SCHEMA financeiro FROM PUBLIC;
 REVOKE ALL ON ALL SEQUENCES IN SCHEMA financeiro FROM PUBLIC;
-DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
-    REVOKE ALL ON ALL TABLES IN SCHEMA financeiro FROM anon;
-    REVOKE ALL ON ALL SEQUENCES IN SCHEMA financeiro FROM anon;
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
-    REVOKE ALL ON ALL TABLES IN SCHEMA financeiro FROM authenticated;
-    REVOKE ALL ON ALL SEQUENCES IN SCHEMA financeiro FROM authenticated;
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
-    REVOKE ALL ON ALL TABLES IN SCHEMA financeiro FROM service_role;
-    REVOKE ALL ON ALL SEQUENCES IN SCHEMA financeiro FROM service_role;
-  END IF;
-END $$;
