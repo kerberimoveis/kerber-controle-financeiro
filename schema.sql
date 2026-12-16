@@ -1,3 +1,12 @@
+CREATE SCHEMA IF NOT EXISTS financeiro AUTHORIZATION postgres;
+REVOKE ALL ON SCHEMA financeiro FROM PUBLIC;
+DO $ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN REVOKE ALL ON SCHEMA financeiro FROM anon; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN REVOKE ALL ON SCHEMA financeiro FROM authenticated; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN REVOKE ALL ON SCHEMA financeiro FROM service_role; END IF;
+END $;
+SET search_path TO financeiro, public;
+
 CREATE TABLE IF NOT EXISTS administrators (
   id BIGSERIAL PRIMARY KEY,
   name TEXT NOT NULL,
@@ -88,4 +97,30 @@ DO $$ BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'invoices_status_check') THEN
   ALTER TABLE invoices ADD CONSTRAINT invoices_status_check CHECK (status IN ('aguardando_pedido','pedido_recebido','nota_emitida','aguardando_pagamento','paga'));
  END IF;
+END $$;
+
+-- Defense in depth: the finance schema is private and all its tables use RLS.
+ALTER TABLE administrators ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brokerages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE brokers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE builders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE sales ENABLE ROW LEVEL SECURITY;
+ALTER TABLE invoices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE audit_log ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON ALL TABLES IN SCHEMA financeiro FROM PUBLIC;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA financeiro FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE ALL ON ALL TABLES IN SCHEMA financeiro FROM anon;
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA financeiro FROM anon;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    REVOKE ALL ON ALL TABLES IN SCHEMA financeiro FROM authenticated;
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA financeiro FROM authenticated;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN
+    REVOKE ALL ON ALL TABLES IN SCHEMA financeiro FROM service_role;
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA financeiro FROM service_role;
+  END IF;
 END $$;
