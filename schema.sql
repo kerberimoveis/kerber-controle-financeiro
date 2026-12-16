@@ -83,7 +83,7 @@ CREATE INDEX IF NOT EXISTS invoices_paid_idx ON invoices(paid);
 CREATE INDEX IF NOT EXISTS audit_log_created_idx ON audit_log(created_at DESC);
 
 ALTER TABLE invoices ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'aguardando_pedido';
-UPDATE invoices SET status = CASE WHEN paid THEN 'paga' WHEN invoice_date IS NOT NULL THEN 'aguardando_pagamento' ELSE 'aguardando_pedido' END;
+UPDATE invoices SET status = CASE WHEN paid THEN 'paga' ELSE 'aguardando_pagamento' END WHERE status = 'aguardando_pedido' AND (paid OR invoice_date IS NOT NULL);
 DO $$ BEGIN
  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'invoices_status_check') THEN
   ALTER TABLE invoices ADD CONSTRAINT invoices_status_check CHECK (status IN ('aguardando_pedido','pedido_recebido','nota_emitida','aguardando_pagamento','paga'));
