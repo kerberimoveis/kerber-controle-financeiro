@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS invoices (
   gross_amount NUMERIC(14,2) CHECK (gross_amount >= 0),
   tax_rate NUMERIC(7,4) CHECK (tax_rate >= 0 AND tax_rate <= 100),
   received_at DATE,
+  status TEXT NOT NULL DEFAULT 'aguardando_pedido' CHECK (status IN ('aguardando_pedido','pedido_recebido','nota_emitida','aguardando_pagamento','paga')),
   paid BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -80,3 +81,11 @@ CREATE INDEX IF NOT EXISTS sales_brokerage_idx ON sales(brokerage_id);
 CREATE INDEX IF NOT EXISTS invoices_sale_idx ON invoices(sale_id);
 CREATE INDEX IF NOT EXISTS invoices_paid_idx ON invoices(paid);
 CREATE INDEX IF NOT EXISTS audit_log_created_idx ON audit_log(created_at DESC);
+
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'aguardando_pedido';
+UPDATE invoices SET status = CASE WHEN paid THEN 'paga' WHEN invoice_date IS NOT NULL THEN 'aguardando_pagamento' ELSE 'aguardando_pedido' END;
+DO $$ BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'invoices_status_check') THEN
+  ALTER TABLE invoices ADD CONSTRAINT invoices_status_check CHECK (status IN ('aguardando_pedido','pedido_recebido','nota_emitida','aguardando_pagamento','paga'));
+ END IF;
+END $$;
