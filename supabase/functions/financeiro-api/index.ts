@@ -81,7 +81,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       const [brokerages, brokers, builders] = await Promise.all([
         db`SELECT id, name FROM financeiro.brokerages WHERE active ORDER BY name`,
         db`SELECT id, brokerage_id, name FROM financeiro.brokers WHERE active ORDER BY name`,
-        db`SELECT id, name FROM financeiro.builders WHERE active ORDER BY name`,
+        db`SELECT id, name, default_commission_rate FROM financeiro.builders WHERE active ORDER BY name`,
       ]);
       return { brokerages, brokers, builders };
     }
