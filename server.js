@@ -14,20 +14,23 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const databaseUrl = process.env.DATABASE_URL;
 if (process.env.NODE_ENV === 'production') {
-  if (!databaseUrl) throw new Error('DATABASE_URL é obrigatória em produção e deve apontar para o Neon.');
+  if (!databaseUrl) throw new Error('DATABASE_URL é obrigatória em produção e deve apontar para o projeto Supabase da Kerber.');
   let databaseHost;
   try { databaseHost = new URL(databaseUrl).hostname; }
-  catch { throw new Error('DATABASE_URL inválida. Configure a connection string do Neon.'); }
-  if (!databaseHost.endsWith('.neon.tech')) {
-    throw new Error('Banco bloqueado: em produção, este sistema aceita exclusivamente PostgreSQL do Neon.');
-  }
+  catch { throw new Error('DATABASE_URL inválida. Configure a connection string PostgreSQL do Supabase.'); }
+  const isSupabaseHost = databaseHost.endsWith('.supabase.co') || databaseHost.endsWith('.pooler.supabase.com');
+  if (!isSupabaseHost) throw new Error('Banco bloqueado: em produção, este sistema aceita exclusivamente o PostgreSQL Supabase autorizado.');
 }
-const pool = new pg.Pool({ connectionString: databaseUrl });
+const pool = new pg.Pool({
+  connectionString: databaseUrl,
+  options: '-c search_path=financeiro,public',
+  ...(process.env.NODE_ENV === 'production' ? { ssl: { rejectUnauthorized: true } } : {})
+});
 const PgSession = connectPgSimple(session);
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: '1mb' }));
 app.use(session({
-  store: new PgSession({ pool, createTableIfMissing: true }),
+  store: new PgSession({ pool, schemaName: 'financeiro', tableName: 'user_sessions', createTableIfMissing: true }),
   secret: process.env.SESSION_SECRET || 'development-only-change-me',
   resave: false, saveUninitialized: false,
   cookie: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 8 * 60 * 60 * 1000 }
