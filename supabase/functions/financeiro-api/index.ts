@@ -149,6 +149,24 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       return { id: result.id };
     }
 
+    case "sales.update": {
+      const id = positiveId(body.saleId); const x = body.sale || {};
+      if (!validDate(x.signatureDate)) throw new HttpError(400, "Informe uma data de assinatura válida.");
+      const brokerageId = positiveId(x.brokerageId); const brokerId = x.brokerId ? positiveId(x.brokerId) : null; const builderId = x.builderId ? positiveId(x.builderId) : null;
+      const clientName = String(x.clientName || "").trim(); const development = String(x.development || "").trim();
+      if (!clientName || !development) throw new HttpError(400, "Cliente e empreendimento são obrigatórios.");
+      const gvv = numeric(x.gvv, "VGV"); const commissionRate = numeric(x.commissionRate, "Percentual de comissão"); const expectedTaxRate = numeric(x.expectedTaxRate, "Imposto previsto", 0, 100);
+      const override = x.grossCommissionOverride === "" || x.grossCommissionOverride == null ? null : numeric(x.grossCommissionOverride, "Comissão bruta manual");
+      if (!(await db`SELECT id FROM financeiro.brokerages WHERE id = ${brokerageId} AND active`).length) throw new HttpError(400, "Imobiliária inválida ou inativa.");
+      if (brokerId && !(await db`SELECT id FROM financeiro.brokers WHERE id = ${brokerId} AND brokerage_id = ${brokerageId} AND active`).length) throw new HttpError(400, "O corretor selecionado não pertence à imobiliária informada.");
+      if (builderId && !(await db`SELECT id FROM financeiro.builders WHERE id = ${builderId} AND active`).length) throw new HttpError(400, "Construtora inválida ou inativa.");
+      await db.begin(async tx => {
+        const q = await tx.unsafe("UPDATE financeiro.sales SET signature_date=$1, brokerage_id=$2, broker_id=$3, client_name=$4, builder_id=$5, development=$6, gvv=$7, commission_rate=$8, gross_commission_override=$9, expected_tax_rate=$10, updated_at=NOW() WHERE id=$11 RETURNING id", [x.signatureDate, brokerageId, brokerId, clientName, builderId, development, gvv, commissionRate, override, expectedTaxRate, id]);
+        if (!q.length) throw new HttpError(404, "Venda não encontrada.");
+        await audit(tx, admin.id, "update", "sale", id, { signatureDate: x.signatureDate, brokerageId, brokerId, clientName, builderId, development, gvv, commissionRate, grossCommissionOverride: override, expectedTaxRate });
+      }); return { ok: true, id };
+    }
+
     case "sales.markCefSigned": {
       const id = positiveId(body.saleId);
       const result = await db.begin(async tx => {
