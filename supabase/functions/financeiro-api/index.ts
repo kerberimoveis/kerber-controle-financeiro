@@ -14,6 +14,7 @@ const db = postgres(DB_URL, { max: 1, prepare: false, ssl: "require", idle_timeo
 
 const allowedOrigins = new Set([
   "https://kerberimoveis.github.io",
+  "https://onspunarilnyylvjxacs.supabase.co",
   "http://localhost:5500",
   "http://127.0.0.1:5500",
 ]);
