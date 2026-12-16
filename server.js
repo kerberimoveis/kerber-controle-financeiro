@@ -12,7 +12,17 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_URL?.includes('render.com') ? { rejectUnauthorized: false } : undefined });
+const databaseUrl = process.env.DATABASE_URL;
+if (process.env.NODE_ENV === 'production') {
+  if (!databaseUrl) throw new Error('DATABASE_URL é obrigatória em produção e deve apontar para o Neon.');
+  let databaseHost;
+  try { databaseHost = new URL(databaseUrl).hostname; }
+  catch { throw new Error('DATABASE_URL inválida. Configure a connection string do Neon.'); }
+  if (!databaseHost.endsWith('.neon.tech')) {
+    throw new Error('Banco bloqueado: em produção, este sistema aceita exclusivamente PostgreSQL do Neon.');
+  }
+}
+const pool = new pg.Pool({ connectionString: databaseUrl });
 const PgSession = connectPgSimple(session);
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: '1mb' }));
