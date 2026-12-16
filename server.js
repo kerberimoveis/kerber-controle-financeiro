@@ -107,7 +107,7 @@ app.patch('/api/invoices/:id', requireAuth, async (req,res) => {
 app.post('/api/invoices/:id/paid', requireAuth, async (req,res) => {
  const date=req.body.receivedAt;
  if(!date||!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return res.status(400).json({error:'Informe uma data de recebimento válida.'});
- const q=await pool.query("UPDATE invoices SET paid=TRUE,status='paga',received_at=$1,updated_at=NOW() WHERE id=$2 AND paid=FALSE AND invoice_date IS NOT NULL AND invoice_number IS NOT NULL AND gross_amount IS NOT NULL AND tax_rate IS NOT NULL RETURNING id,sale_id",[date,Number(req.params.id)]);
+ const q=await pool.query("UPDATE invoices SET paid=TRUE,status='paga',received_at=$1,updated_at=NOW() WHERE id=$2 AND paid=FALSE AND status='aguardando_pagamento' AND invoice_date IS NOT NULL AND invoice_number IS NOT NULL AND gross_amount IS NOT NULL AND tax_rate IS NOT NULL RETURNING id,sale_id",[date,Number(req.params.id)]);
  if(!q.rowCount) return res.status(409).json({error:'Nota não encontrada, já paga ou ainda sem os dados completos de emissão.'});
  await audit(req.session.admin.id,'mark_paid','invoice',q.rows[0].id,{saleId:q.rows[0].sale_id,receivedAt:date});
  res.json({ok:true});
