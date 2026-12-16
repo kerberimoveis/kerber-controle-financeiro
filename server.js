@@ -5,6 +5,7 @@ import connectPgSimple from 'connect-pg-simple';
 import bcrypt from 'bcryptjs';
 import helmet from 'helmet';
 import pg from 'pg';
+import { validateInvoiceUpdate } from './lib/invoices.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -88,9 +89,8 @@ app.post('/api/sales/:id/invoices', requireAuth, async (req,res) => {
  } catch(err) { if(err.code==='23505') return res.status(409).json({error:'Esta posição de nota já foi cadastrada para a venda.'}); throw err; }
 });
 app.patch('/api/invoices/:id', requireAuth, async (req,res) => {
- const id=Number(req.params.id), x=req.body, allowed=['aguardando_pedido','pedido_recebido','nota_emitida','aguardando_pagamento'];
+ const id=Number(req.params.id), x=req.body;
  if(!Number.isInteger(id)||id<1) return res.status(400).json({error:'Nota inválida.'});
- if(x.status&&!allowed.includes(x.status)) return res.status(400).json({error:'Status inválido. Use a confirmação de recebimento para marcar como paga.'});
  const current=await pool.query('SELECT id,sale_id,status,paid FROM invoices WHERE id=$1',[id]);
  if(!current.rowCount) return res.status(404).json({error:'Nota não encontrada.'});
  if(current.rows[0].paid) return res.status(409).json({error:'Uma nota paga não pode ser alterada.'});
@@ -99,7 +99,8 @@ app.patch('/api/invoices/:id', requireAuth, async (req,res) => {
  if(gross!==null&&(!Number.isFinite(gross)||gross<0)) return res.status(400).json({error:'Valor da nota inválido.'});
  if(tax!==null&&(!Number.isFinite(tax)||tax<0||tax>100)) return res.status(400).json({error:'Imposto deve estar entre 0 e 100%.'});
  const status=x.status||current.rows[0].status;
- if(['nota_emitida','aguardando_pagamento'].includes(status)&&(!date||!number||gross===null||tax===null)) return res.status(400).json({error:'Para registrar a nota emitida, informe data, número, valor e imposto.'});
+ const validationError=validateInvoiceUpdate({status,date,number,gross,taxRate:tax});
+ if(validationError) return res.status(400).json({error:validationError});
  const q=await pool.query("UPDATE invoices SET invoice_date=$1,invoice_number=$2,gross_amount=$3,tax_rate=$4,status=$5,updated_at=NOW() WHERE id=$6 RETURNING id,sale_id,status",[date,number,gross,tax,status,id]);
  await audit(req.session.admin.id,'update','invoice',id,{saleId:q.rows[0].sale_id,status,date,number,gross,taxRate:tax});
  res.json({ok:true,status:q.rows[0].status});
