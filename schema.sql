@@ -1,6 +1,6 @@
 CREATE SCHEMA IF NOT EXISTS financeiro AUTHORIZATION postgres;
 REVOKE ALL ON SCHEMA financeiro FROM PUBLIC;
-SET search_path TO financeiro, public;
+SET search_path TO financeiro;
 
 CREATE TABLE IF NOT EXISTS administrators (
   id BIGSERIAL PRIMARY KEY,
