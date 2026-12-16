@@ -13,12 +13,12 @@ Aplicação privada para controle de vendas, comissões previstas e notas fiscai
 - Auditoria interna de operações.
 
 ## Desenvolvimento
-Requisitos: Node.js 20+ e PostgreSQL.
+Requisitos: Node.js 20+ e o PostgreSQL do projeto Supabase `kerber-indicadores-comerciais`. O financeiro usa exclusivamente o schema privado `financeiro`; não utiliza o schema `public` nem o PostgreSQL do Render.
 
 ```bash
 npm install
 cp .env.example .env
-# configure DATABASE_URL, SESSION_SECRET e ADMIN_BOOTSTRAP_EMAIL/ADMIN_BOOTSTRAP_PASSWORD
+# configure DATABASE_URL (connection string Supabase), SESSION_SECRET e ADMIN_BOOTSTRAP_EMAIL/ADMIN_BOOTSTRAP_PASSWORD
 npm run dev
 ```
 
