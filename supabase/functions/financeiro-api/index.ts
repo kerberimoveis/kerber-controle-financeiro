@@ -64,7 +64,7 @@ async function authenticate(req: Request) {
   if (!rows.length) throw new HttpError(403, "Este usuário não está autorizado como administrador da Kerber.");
   return rows[0];
 }
-async function audit(tx: typeof db, adminId: number, action: string, entityType: string, entityId: number | null = null, details: Record<string, unknown> = {}) {
+async function audit(tx: any, adminId: number, action: string, entityType: string, entityId: number | null = null, details: Record<string, unknown> = {}) {
   await tx`INSERT INTO financeiro.audit_log (administrator_id, action, entity_type, entity_id, details)
     VALUES (${adminId}, ${action}, ${entityType}, ${entityId}, ${JSON.stringify(details)}::jsonb)`;
 }
