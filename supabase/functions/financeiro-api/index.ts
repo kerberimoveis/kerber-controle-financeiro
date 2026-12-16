@@ -249,8 +249,8 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       const name = String(body.name || "").trim();
       const email = String(body.email || "").trim().toLowerCase();
       const password = String(body.password || "");
-      if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12) {
-        throw new HttpError(400, "Informe nome, e-mail válido e senha com pelo menos 12 caracteres.");
+      if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8 || password.length > 128 || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+        throw new HttpError(400, "Informe nome, e-mail válido e senha com pelo menos 8 caracteres, 1 número e 1 caractere especial.");
       }
       const { data, error } = await authAdmin.auth.admin.createUser({
         email, password, email_confirm: true, user_metadata: { display_name: name },
@@ -276,8 +276,8 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
     case "admins.password": {
       const id = positiveId(body.adminId);
       const password = String(body.password || "");
-      if (password.length < 12 || password.length > 128) {
-        throw new HttpError(400, "A nova senha deve ter entre 12 e 128 caracteres.");
+      if (password.length < 8 || password.length > 128 || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+        throw new HttpError(400, "A nova senha deve ter pelo menos 8 caracteres, 1 número e 1 caractere especial.");
       }
       const rows = await db`SELECT id, auth_user_id, email FROM financeiro.administrators WHERE id = ${id} LIMIT 1`;
       if (!rows.length) throw new HttpError(404, "Administrador não encontrado.");
