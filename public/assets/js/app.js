@@ -34,11 +34,12 @@ function invoiceCard(s,slot){
  '<div class="field"><label>Valor NF (R$)</label><input name="gross" type="number" min="0" step=".01" value="'+gross+'" '+disabled+'></div>'+
  '<div class="field"><label>Imposto NF (%)</label><input name="taxRate" type="number" min="0" max="100" step=".0001" value="'+tax+'" '+disabled+'></div>'+
  '<div class="field"><label>Valor NF líquido</label><div class="invoice-net">'+net+'</div></div></div>'+
- (inv.paid?'<p class="status">Recebida em '+formatDate(inv.receivedAt)+'</p>':'<div class="form-actions"><button type="submit">Salvar nota</button></div>')+'</form>'+
+ (inv.paid?'<p class="status">Recebida em '+formatDate(inv.receivedAt)+'</p>':'<div class="form-actions"><button type="submit">Salvar nota</button><button type="button" class="invoice-delete-button" onclick="deleteInvoice('+inv.id+','+slot+',\''+esc(s.client_name).replaceAll("'","&#39;")+'\')">Excluir nota</button></div>')+'</form>'+
  (!inv.paid&&inv.status==='aguardando_pagamento'&&inv.date&&inv.number&&inv.gross!=null&&inv.taxRate!=null?'<form class="form-actions" onsubmit="markInvoicePaid(event,'+inv.id+')"><div class="field"><label>Data de recebimento</label><input name="receivedAt" type="date" required></div><button type="submit" class="secondary">Marcar como paga</button></form>':'')+'</div>';
 }
 async function createInvoice(saleId,slot){try{await api('invoices.create',{saleId,slot});await loadSales()}catch(e){alert(e.message)}}
 async function saveInvoice(event,id){event.preventDefault();const f=Object.fromEntries(new FormData(event.target));try{await api('invoices.update',{invoiceId:id,invoice:f});await loadSales()}catch(e){alert(e.message)}}
+async function deleteInvoice(id,slot,clientName){if(!confirm('Excluir permanentemente a nota fiscal '+slot+' da venda de '+clientName+'? Esta ação não poderá ser desfeita.'))return;try{await api('invoices.delete',{invoiceId:id});await loadSales();await loadHome()}catch(e){alert(e.message)}}
 async function markInvoicePaid(event,id){event.preventDefault();const f=Object.fromEntries(new FormData(event.target));if(!confirm('Confirmar que esta nota foi recebida e marcar como paga?'))return;try{await api('invoices.markPaid',{invoiceId:id,receivedAt:f.receivedAt});await loadSales();await loadHome()}catch(e){alert(e.message)}}
 async function setCefSigned(id,checked){try{await api('sales.setCefSigned',{saleId:id,cefSigned:checked});const s=sales.find(x=>Number(x.id)===Number(id));if(s)s.cef_signed=checked}catch(e){alert(e.message);await loadSales()}}
 let saleDeleteTarget=null;
