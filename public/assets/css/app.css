@@ -172,3 +172,115 @@ html{min-width:320px;scroll-behavior:smooth}body{overflow-x:hidden}img,svg,video
   .cards{grid-template-columns:minmax(0,1fr)}
   .app-heading h1{font-size:18px}
 }
+
+
+/* Identidade visual Kerber: preto profundo, dourado e acabamento premium */
+:root{
+  --bg:#0b0b0b;--panel:#151515;--line:#302a1d;--gold:#d2ad5b;
+  --muted:#aaa397;--white:#f7f4ec;--green:#70bd88;
+  --gold-soft:rgba(210,173,91,.12);--gold-border:rgba(210,173,91,.34);
+}
+body{
+  background:radial-gradient(ellipse at 82% -12%,rgba(210,173,91,.075),transparent 34%),var(--bg);
+  color:var(--white);letter-spacing:.005em;
+}
+header{
+  background:rgba(13,13,13,.96);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--gold-border);box-shadow:0 5px 24px #0006;
+}
+header strong{font-weight:800;letter-spacing:2.4px}
+main{padding-bottom:40px}
+.app-layout{gap:24px;margin-top:24px}
+.sidebar{
+  background:linear-gradient(180deg,#171717,#101010);
+  border:1px solid var(--gold-border);border-radius:15px;
+  box-shadow:0 12px 32px #0005;
+}
+.sidebar-title{color:var(--gold);font-weight:700;letter-spacing:1.5px}
+.side-nav{gap:7px}
+.side-nav button{
+  border-radius:9px;min-height:44px;transition:background .18s,border-color .18s,color .18s,transform .18s;
+}
+.side-nav button:hover{background:#242018;border-color:#40351e;transform:translateX(2px)}
+.side-nav button.active{
+  background:linear-gradient(100deg,rgba(210,173,91,.18),rgba(210,173,91,.055));
+  border-color:var(--gold-border);box-shadow:inset 3px 0 0 var(--gold);
+}
+.side-nav button.active .nav-icon{color:#f0cf80}
+.app-heading{margin-bottom:20px}
+.app-heading h1{font-weight:750;letter-spacing:-.035em}
+.app-heading-copy>span{color:#aaa397}
+.panel,.card{
+  background:linear-gradient(145deg,rgba(27,27,27,.98),rgba(18,18,18,.98));
+  border:1px solid #302a20;border-radius:14px;
+  box-shadow:0 8px 24px rgba(0,0,0,.22);
+}
+.panel h2{font-weight:700;letter-spacing:-.015em}
+.card{position:relative;overflow:hidden;transition:border-color .18s,transform .18s,box-shadow .18s}
+.card:before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:linear-gradient(180deg,var(--gold),rgba(210,173,91,.08));
+}
+.card:hover{border-color:var(--gold-border);transform:translateY(-2px);box-shadow:0 12px 26px #0005}
+.card small{color:#b6ad9d;font-weight:600;letter-spacing:.025em}
+.card b{color:#f3d58f;font-weight:750;letter-spacing:-.025em}
+button{
+  border:1px solid transparent;border-radius:8px;
+  background:linear-gradient(135deg,#e0c176,#bd9440);
+  box-shadow:0 3px 10px rgba(0,0,0,.2);
+  transition:filter .16s,transform .16s,box-shadow .16s;
+}
+button:hover{filter:brightness(1.08);box-shadow:0 5px 14px #0005}
+button:active{transform:translateY(1px)}
+button.secondary{
+  background:#22201b;color:#e9dfc9;border:1px solid #49402e;box-shadow:none;
+}
+button.secondary:hover{background:#2c281f;border-color:var(--gold-border);color:#f4d58f}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:2px solid var(--gold);outline-offset:2px;
+}
+.field label{font-weight:600;color:#d0c6b4}
+.field input,.field select,.settings-section textarea{
+  background:#0d0d0d;border:1px solid #39352d;border-radius:9px;
+  transition:border-color .16s,box-shadow .16s;
+}
+.field input:hover,.field select:hover,.settings-section textarea:hover{border-color:#655638}
+.field input:focus,.field select:focus,.settings-section textarea:focus{
+  border-color:var(--gold);box-shadow:0 0 0 3px rgba(210,173,91,.11);outline:none;
+}
+table{border-collapse:separate;border-spacing:0}
+th{
+  background:#211d15;color:#e1bf70;font-weight:750;letter-spacing:.07em;
+  position:sticky;top:0;z-index:1;
+}
+th:first-child{border-radius:7px 0 0 0}
+th:last-child{border-radius:0 7px 0 0}
+td{color:#e7e1d5}
+tbody tr:nth-child(even){background:rgba(255,255,255,.018)}
+tbody tr:hover{background:rgba(210,173,91,.07)}
+.status{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:99px;background:var(--gold-soft);border:1px solid var(--gold-border);font-weight:700}
+.invoice-card{
+  background:linear-gradient(155deg,#171717,#101010);
+  border:1px solid #403725;border-radius:12px;box-shadow:0 6px 18px #0003;
+}
+.invoice-card h3{font-weight:750;letter-spacing:.01em}
+.invoice-sale-accordion{background:linear-gradient(145deg,#171717,#111);border:1px solid #383022;border-radius:13px;box-shadow:0 7px 20px #0003}
+.invoice-sale-summary{transition:background .18s}
+.invoice-sale-summary:hover{background:rgba(210,173,91,.07)}
+.invoice-focus-highlight{border-color:var(--gold)!important;box-shadow:0 0 0 3px rgba(210,173,91,.16)!important}
+.settings-home{background:#111;border-color:#393022}
+.settings-menu-item{transition:background .16s,padding .16s}
+.settings-menu-item:hover{background:#1b1914;padding-left:22px}
+.settings-menu-icon{color:#e0bd69}
+.login{
+  background:linear-gradient(145deg,#1a1a1a,#101010);
+  border:1px solid var(--gold-border);box-shadow:0 24px 70px #0009;
+  border-radius:18px;
+}
+.login h1{font-weight:800;letter-spacing:-.025em}
+.login .form-actions button{width:100%}
+.notice{border-color:var(--gold-border);background:var(--gold-soft)}
+.delete-modal-card{border-color:#754040}
+@media(prefers-reduced-motion:reduce){
+  *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
