@@ -75,3 +75,100 @@ html{min-width:320px;scroll-behavior:smooth}body{overflow-x:hidden}img,svg,video
 #invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell{display:block!important;grid-column:auto!important;min-width:0!important;width:100%!important;max-width:none!important;}
 #invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell > .invoice-card{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;}
 @media(max-width:520px){#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;padding-left:10px!important;padding-right:10px!important}#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell > .invoice-card{padding:9px!important}}
+
+
+/* Responsividade completa: notebook, tablet e celular */
+@media (min-width: 1200px){
+  .app-layout{grid-template-columns:250px minmax(0,1fr);gap:24px}
+  .app-content{max-width:1800px}
+  .panel{padding:20px}
+}
+@media (max-width: 1024px){
+  header{padding-left:18px;padding-right:18px}
+  main{padding-left:16px;padding-right:16px}
+  .app-layout{grid-template-columns:205px minmax(0,1fr);gap:16px;margin-top:18px}
+  .sidebar{padding:14px 9px}
+  .side-nav button{padding:11px 9px;font-size:13px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .sales-filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .table-wrap{max-width:100%}
+  .invoice-card{padding:12px}
+  .invoice-card .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width: 760px){
+  header{min-height:58px;height:auto;padding:10px 14px}
+  header strong{font-size:13px;letter-spacing:1px}
+  #userbar{gap:7px;font-size:12px}
+  #userbar button{padding:8px 11px}
+  main{padding:0 12px 20px}
+  .app-layout{display:flex;flex-direction:column;gap:12px;margin:12px 0}
+  .sidebar{position:static;min-height:0;padding:9px;border-radius:10px}
+  .sidebar-title{padding:3px 7px 9px}
+  .side-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  .side-nav button{min-width:0;width:100%;padding:9px 5px;justify-content:center;gap:6px;font-size:12px;white-space:normal;text-align:center}
+  .side-nav .nav-icon{width:auto;flex:0 0 auto}
+  .app-heading{align-items:center;gap:10px;margin:4px 0 14px}
+  .app-heading h1{font-size:22px}
+  .app-heading-copy{min-width:0}
+  .back-button{flex:0 0 auto}
+  .panel{padding:14px}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .card{min-width:0;padding:12px}
+  .card b{font-size:19px;overflow-wrap:anywhere}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+  .catalog-toolbar,.sales-actions{flex-wrap:wrap}
+  .sales-actions h2{flex:1 1 100%}
+  .sales-actions button{flex:1 1 auto}
+  .sales-filter-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .table-wrap{width:100%;overflow-x:auto}
+  table{min-width:760px}
+  .form-actions{flex-wrap:wrap}
+  .form-actions button{flex:1 1 140px}
+  .invoice-sale-heading{align-items:flex-start}
+  .invoice-sale-meta{white-space:normal}
+  .invoice-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .invoice-card .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width: 520px){
+  header{align-items:flex-start}
+  header strong{max-width:65%;line-height:1.5}
+  #userbar{margin-left:auto}
+  main{padding-left:9px;padding-right:9px}
+  .app-heading{align-items:flex-start}
+  .app-heading h1{font-size:20px}
+  .app-heading-copy span{font-size:12px;line-height:1.4;display:block}
+  .side-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .side-nav button{justify-content:flex-start;text-align:left;padding:10px;font-size:13px}
+  .panel{padding:11px}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .card{padding:10px}
+  .card small{font-size:11px;line-height:1.3}
+  .card b{font-size:17px}
+  .grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .sales-filter-controls{grid-template-columns:minmax(0,1fr)}
+  .catalog-toolbar{gap:7px}
+  .catalog-toolbar button,.sales-actions button{padding:9px 10px;font-size:12px}
+  .field input,.field select,.settings-section textarea{min-height:42px;font-size:16px}
+  .form-actions button{flex:1 1 100%;min-height:42px}
+  .invoice-sale-summary{padding:12px}
+  .invoice-sale-heading{gap:8px}
+  .invoice-sale-heading h2{font-size:15px;overflow-wrap:anywhere}
+  .invoice-sale-meta{font-size:11px;align-items:flex-start}
+  .invoice-slot-grid{grid-template-columns:minmax(0,1fr)!important;gap:10px!important;padding:0 10px 12px!important}
+  .invoice-card{padding:11px}
+  .invoice-card .grid{grid-template-columns:minmax(0,1fr)}
+  #invoiceControlList.invoice-issued-list{grid-template-columns:minmax(0,1fr)!important}
+  #invoiceControlList.invoice-issued-list>.invoice-card{padding:11px!important}
+  .invoice-payouts .form-actions button{flex:1 1 100%}
+  .delete-modal{padding:10px}
+  .delete-modal-card{padding:17px}
+  .delete-modal-actions{flex-wrap:wrap}
+  .delete-modal-actions button{flex:1 1 100%}
+}
+@media (max-width: 360px){
+  header strong{font-size:11px}
+  #adminName{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .side-nav button{font-size:12px;padding:9px 7px}
+  .cards{grid-template-columns:minmax(0,1fr)}
+  .app-heading h1{font-size:18px}
+}
