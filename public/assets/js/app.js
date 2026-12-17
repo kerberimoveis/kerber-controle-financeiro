@@ -283,6 +283,7 @@ function initializeEventHandlers() {
         await loadLookups();
       }
       $('#saleMessage').textContent = id ? 'Venda atualizada com sucesso.' : 'Venda cadastrada com sucesso.';
+      if (!id) showTab('sales');
     } catch (err) {
       $('#saleMessage').textContent = err.message;
     }
