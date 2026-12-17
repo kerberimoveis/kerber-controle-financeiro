@@ -68,3 +68,10 @@ html{min-width:320px;scroll-behavior:smooth}body{overflow-x:hidden}img,svg,video
 #invoiceControlList.invoice-issued-list>.invoice-card{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;grid-column:auto!important;}
 #invoiceControlList.invoice-issued-list>.invoice-card form{min-width:0}
 @media(max-width:520px){#invoiceControlList.invoice-issued-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}#invoiceControlList.invoice-issued-list>.invoice-card{padding:9px!important}}
+
+
+/* Estrutura isolada: cada posição de nota é uma célula irmã, nunca filha do outro cartão. */
+#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;align-items:stretch!important;width:100%!important;min-width:0!important;padding:0 16px 16px!important;box-sizing:border-box!important;}
+#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell{display:block!important;grid-column:auto!important;min-width:0!important;width:100%!important;max-width:none!important;}
+#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell > .invoice-card{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;}
+@media(max-width:520px){#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;padding-left:10px!important;padding-right:10px!important}#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell > .invoice-card{padding:9px!important}}
