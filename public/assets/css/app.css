@@ -14,3 +14,14 @@ header{height:72px;border-bottom:1px solid var(--line);display:flex;align-items:
 .invoice-payouts{margin-top:16px;padding-top:12px;border-top:1px solid #383838}.invoice-payouts h4{margin:0 0 10px;color:var(--gold);font-size:13px}.invoice-payouts .form-actions{display:flex;flex-wrap:wrap;gap:8px}.invoice-payouts button{font-size:12px;padding:8px 10px}.invoice-payouts button:disabled{opacity:.7;cursor:default}
 
 .invoice-sort-control{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}.invoice-sort-control label{font-size:13px;color:var(--muted)}.invoice-sort-control select{min-width:220px;max-width:100%}
+
+.agency-picker-field{position:relative}
+.agency-broker-value{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;padding:0!important;border:0!important}
+.agency-picker-toggle{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;font-weight:500}
+.agency-picker{position:absolute;z-index:20;top:100%;left:0;right:0;margin-top:6px;padding:12px;background:#171717;border:1px solid #514326;border-radius:10px;box-shadow:0 12px 30px #000b;max-height:360px;overflow:auto}
+.agency-picker-title{font-size:12px;color:var(--gold);font-weight:700;margin:2px 0 8px}
+.agency-brokerage-options,.agency-broker-options{display:flex;flex-direction:column;gap:5px}
+.agency-broker-options{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.agency-option{display:flex;align-items:center;justify-content:space-between;width:100%;padding:9px 11px;background:#222;color:var(--white);border:1px solid #383838;text-align:left;font-size:13px;font-weight:500}
+.agency-option:hover,.agency-option.active{background:#332b1c;border-color:var(--gold);color:var(--gold)}
+.agency-option.agency-none{color:#ddd}
