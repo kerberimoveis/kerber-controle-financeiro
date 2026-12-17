@@ -10,3 +10,5 @@ header{height:72px;border-bottom:1px solid var(--line);display:flex;align-items:
 .invoice-delete-button{background:#3a1717!important;border:1px solid #8b3535!important;color:#ff7777!important}.invoice-delete-button:hover{background:#542020!important;color:#fff!important}
 
 .sales-invoice-links{white-space:nowrap}.invoice-number-link,.invoice-manage-link{background:transparent!important;color:var(--gold)!important;border:0!important;padding:4px 2px!important;font-weight:700;text-decoration:underline;text-underline-offset:3px}.invoice-number-link:hover,.invoice-manage-link:hover{color:#f0d28a!important}.invoice-focus-highlight{border-color:var(--gold)!important;box-shadow:0 0 0 2px rgba(201,163,74,.22)}
+
+.invoice-payouts{margin-top:16px;padding-top:12px;border-top:1px solid #383838}.invoice-payouts h4{margin:0 0 10px;color:var(--gold);font-size:13px}.invoice-payouts .form-actions{display:flex;flex-wrap:wrap;gap:8px}.invoice-payouts button{font-size:12px;padding:8px 10px}.invoice-payouts button:disabled{opacity:.7;cursor:default}
