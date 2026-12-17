@@ -19,7 +19,7 @@ function chooseAgencyBroker(id){$('#agencyBroker').value=id==null?'':String(id);
 
 
 function editSale(id){const s=sales.find(x=>Number(x.id)===Number(id));if(!s)return;if(saleEditMode){saleEditMode=false;$('#toggleSaleEdit').textContent='Editar';$('#salesTable').classList.remove('editing-sales')}const f=$('#saleForm');f.dataset.editId=String(s.id);
-f.elements.signatureDate.value=String(s.signature_date).slice(0,10);f.elements.brokerageId.value=String(s.brokerage_id);fillBrokers();f.elements.brokerId.value=s.broker_id?String(s.broker_id):'';f.elements.agencyBrokerId.value=s.agency_broker_id?String(s.agency_broker_id):'';
+f.elements.signatureDate.value=String(s.signature_date).slice(0,10);f.elements.brokerageId.value=String(s.brokerage_id);fillBrokers();f.elements.brokerId.value=s.broker_id?String(s.broker_id):'';f.elements.agencyBrokerId.value=s.agency_broker_id?String(s.agency_broker_id):'';renderAgencyPicker();
 f.elements.clientName.value=s.client_name||'';f.elements.builderId.value=s.builder_id?String(s.builder_id):'';f.elements.development.value=s.development||'';
 f.elements.gvv.value=s.gvv??'';f.elements.commissionRate.value=s.commission_rate??'';f.elements.grossCommissionOverride.value=s.gross_commission_override??'';f.elements.expectedTaxRate.value=s.expected_tax_rate??0;
 $('#saleFormTitle').textContent='Editar venda';$('#saleSubmitButton').textContent='Salvar alterações';$('#cancelSaleEdit').classList.remove('hidden');$('#saleMessage').textContent='Editando venda #'+s.id;showTab('new')}
