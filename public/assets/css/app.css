@@ -25,3 +25,15 @@ header{height:72px;border-bottom:1px solid var(--line);display:flex;align-items:
 .agency-option{display:flex;align-items:center;justify-content:space-between;width:100%;padding:9px 11px;background:#222;color:var(--white);border:1px solid #383838;text-align:left;font-size:13px;font-weight:500}
 .agency-option:hover,.agency-option.active{background:#332b1c;border-color:var(--gold);color:var(--gold)}
 .agency-option.agency-none{color:#ddd}
+
+.invoice-sale-accordion{padding:0;overflow:hidden}
+.invoice-sale-summary{list-style:none;cursor:pointer;padding:16px 18px}
+.invoice-sale-summary::-webkit-details-marker{display:none}
+.invoice-sale-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.invoice-sale-heading h2{margin:0 0 5px;font-size:18px}
+.invoice-sale-meta{display:flex;align-items:center;gap:14px;white-space:nowrap}
+.invoice-sale-chevron{display:inline-block;color:var(--gold);font-size:20px;transition:transform .18s ease}
+.invoice-sale-accordion[open] .invoice-sale-chevron{transform:rotate(180deg)}
+.invoice-sale-accordion .invoice-list{padding:0 16px 16px;margin-top:0}
+.invoice-sale-summary:hover{background:#202020}
+@media(max-width:600px){.invoice-sale-heading{align-items:flex-start}.invoice-sale-meta{gap:7px;flex-direction:column;align-items:flex-end}.invoice-sale-summary{padding:14px}}
