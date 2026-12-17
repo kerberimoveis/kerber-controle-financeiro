@@ -62,9 +62,10 @@ async function saveSettings(event,keys,msgId){event.preventDefault();const f=eve
 function resetCatalogForm(){const f=$('#catalogForm');f.reset();f.dataset.id='';f.classList.add('hidden');$('#addCatalogButton').classList.remove('hidden');$('#catalogMessage').textContent='';renderCatalogFields()}
 function showCatalogForm(){const f=$('#catalogForm');delete f.dataset.id;f.reset();renderCatalogFields();f.classList.remove('hidden');$('#addCatalogButton').classList.add('hidden');$('#catalogMessage').textContent=''}
 function renderCatalogFields(row={}){const t=$('#catalogType').value;let s='<div class="field"><label>Nome</label><input name="name" required value="'+esc(row.name||'')+'"></div>';if(t==='brokers')s+='<div class="field"><label>Imobiliária</label><select name="brokerage_id" required>'+lookups.brokerages.map(x=>'<option value="'+x.id+'" '+(Number(row.brokerage_id)===Number(x.id)?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>';if(t==='builders')s+='<div class="field"><label>Comissão padrão (%) — opcional</label><input name="default_commission_rate" type="number" min="0" max="100" step=".0001" value="'+esc(row.default_commission_rate??'')+'"></div>';if(t==='developments')s+='<div class="field"><label>Construtora</label><select name="builder_id" required>'+lookups.builders.map(x=>'<option value="'+x.id+'" '+(Number(row.builder_id)===Number(x.id)?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>';$('#catalogFields').innerHTML=s}
-function catalogTypeChanged(){const t=$('#catalogType').value;const isAdmins=t==='admins';resetCatalogEditState();resetCatalogForm();$('#catalogForm').classList.add('hidden');$('#addCatalogButton').classList.toggle('hidden',isAdmins);$('#catalogFields').classList.toggle('hidden',isAdmins);$('#catalogList').classList.toggle('hidden',isAdmins);$('#catalogAdmins').classList.toggle('hidden',!isAdmins);const feminine=['brokerages','builders','invoice_categories'].includes(t);$('#addCatalogButton').textContent='Adicionar '+(feminine?'Nova':'Novo');if(isAdmins)loadAdmins();else loadCatalog()}
+function catalogTypeChanged(){const t=$('#catalogType').value;const isAdmins=t==='admins';resetCatalogEditState();resetCatalogForm();catalogBrokerageFilter='all';$('#brokerageFilters').classList.toggle('hidden',t!=='brokers');$('#catalogForm').classList.add('hidden');$('#addCatalogButton').classList.toggle('hidden',isAdmins);$('#catalogFields').classList.toggle('hidden',isAdmins);$('#catalogList').classList.toggle('hidden',isAdmins);$('#catalogAdmins').classList.toggle('hidden',!isAdmins);const feminine=['brokerages','builders','invoice_categories'].includes(t);$('#addCatalogButton').textContent='Adicionar '+(feminine?'Nova':'Novo');if(isAdmins)loadAdmins();else loadCatalog()}
 let catalogEditMode=false;
 let catalogPendingEdits=new Map();
+let catalogBrokerageFilter='all';
 function updateCatalogEditButtons(){
  $('#toggleCatalogEdit').textContent=catalogEditMode?'Cancelar edição':'Editar';
  const save=$('#saveCatalogEdits');if(save)save.classList.toggle('hidden',catalogPendingEdits.size===0);
@@ -97,17 +98,32 @@ function catalogColumns(type){
  return type==='brokers'?['name','brokerage_name']:type==='builders'?['name','default_commission_rate']:type==='developments'?['name','builder_name']:['name'];
 }
 function catalogCellValue(row,field){return row[field]??'—'}
+function setCatalogBrokerageFilter(id){
+ if(catalogPendingEdits.size){alert('Salve ou cancele as edições antes de trocar a imobiliária.');return}
+ catalogBrokerageFilter=String(id);renderCatalogBrokerageFilters();renderCatalogList();
+}
+function renderCatalogBrokerageFilters(){
+ const wrap=$('#brokerageFilters');if(!wrap)return;
+ const buttons=[{id:'all',name:'Todos'},...lookups.brokerages.map(item=>({id:String(item.id),name:item.name}))];
+ wrap.innerHTML=buttons.map(item=>'<button type="button" class="'+(catalogBrokerageFilter===String(item.id)?'':'secondary')+'" onclick="setCatalogBrokerageFilter(\''+esc(item.id)+'\')">'+esc(item.name)+'</button>').join('');
+}
+function renderCatalogList(){
+ const t=$('#catalogType').value;const cols=catalogColumns(t);
+ const labels={name:'Nome',brokerage_name:'Imobiliária',builder_name:'Construtora',default_commission_rate:'Comissão padrão (%)'};
+ const visibleRows=t==='brokers'&&catalogBrokerageFilter!=='all'?catalogRows.filter(row=>String(row.brokerage_id)===catalogBrokerageFilter):catalogRows;
+ $('#catalogList').innerHTML='<table><thead><tr>'+cols.map(field=>'<th>'+labels[field]+'</th>').join('')+'<th>Status</th><th>Ações</th></tr></thead><tbody>'+
+  visibleRows.map(row=>'<tr data-catalog-id="'+row.id+'">'+cols.map(field=>'<td class="catalog-edit-cell" data-field="'+field+'" title="'+(catalogEditMode?'Clique para editar este campo':'')+'">'+esc(catalogCellValue(row,field))+'</td>').join('')+
+  '<td>'+(row.active?'Ativo':'Inativo')+'</td><td class="catalog-actions">'+(row.active?'<button type="button" class="catalog-delete-button" title="Excluir cadastro" aria-label="Excluir cadastro" onclick="deactivateCatalog('+row.id+',event)">🗑</button><button type="button" class="catalog-deactivate-button" onclick="toggleCatalog('+row.id+',false,event)">Desativar</button>':'<button type="button" class="secondary" onclick="toggleCatalog('+row.id+',true,event)">Reativar</button>')+'</td></tr>').join('')+'</tbody></table>';
+ $('#catalogList').querySelectorAll('.catalog-edit-cell').forEach(cell=>cell.addEventListener('click',()=>{if(catalogEditMode)editCatalogCell(cell)}));
+ $('#catalogList').classList.toggle('editing-catalog',catalogEditMode);
+}
 async function loadCatalog(){
  try{
   const t=$('#catalogType').value;if(t==='admins')return;
   catalogRows=await api('catalog.list',{type:t});
-  const cols=catalogColumns(t);
-  const labels={name:'Nome',brokerage_name:'Imobiliária',builder_name:'Construtora',default_commission_rate:'Comissão padrão (%)'};
-  $('#catalogList').innerHTML='<table><thead><tr>'+cols.map(field=>'<th>'+labels[field]+'</th>').join('')+'<th>Status</th><th>Ações</th></tr></thead><tbody>'+
-   catalogRows.map(row=>'<tr data-catalog-id="'+row.id+'">'+cols.map(field=>'<td class="catalog-edit-cell" data-field="'+field+'" title="'+(catalogEditMode?'Clique para editar este campo':'')+'">'+esc(catalogCellValue(row,field))+'</td>').join('')+
-   '<td>'+(row.active?'Ativo':'Inativo')+'</td><td class="catalog-actions">'+(row.active?'<button type="button" class="catalog-delete-button" title="Excluir cadastro" aria-label="Excluir cadastro" onclick="deactivateCatalog('+row.id+',event)">🗑</button><button type="button" class="catalog-deactivate-button" onclick="toggleCatalog('+row.id+',false,event)">Desativar</button>':'<button type="button" class="secondary" onclick="toggleCatalog('+row.id+',true,event)">Reativar</button>')+'</td></tr>').join('')+'</tbody></table>';
-  $('#catalogList').querySelectorAll('.catalog-edit-cell').forEach(cell=>cell.addEventListener('click',()=>{if(catalogEditMode)editCatalogCell(cell)}));
-  $('#catalogList').classList.toggle('editing-catalog',catalogEditMode);
+  $('#brokerageFilters').classList.toggle('hidden',t!=='brokers');
+  if(t==='brokers')renderCatalogBrokerageFilters();
+  renderCatalogList();
  }catch(e){$('#catalogMessage').textContent=e.message}
 }
 function editCatalogCell(cell){
