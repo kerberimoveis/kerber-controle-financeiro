@@ -11,7 +11,7 @@
 <section id="tab-sales" class="hidden"><div class="panel"><div class="sales-actions"><h2>Vendas</h2><button onclick="showTab('new')">+ Nova venda</button><button class="secondary" onclick="toggleSaleEditMode()" id="toggleSaleEdit">Editar</button><button class="secondary" onclick="loadSales()">Atualizar</button></div><div class="table-wrap" id="salesTable"></div></div></section>
 <section id="tab-invoices" class="hidden"><div class="panel"><div class="sales-actions"><h2>Controle de notas fiscais</h2><button class="secondary" onclick="loadInvoiceControl()">Atualizar</button></div><p class="muted">Acompanhe as duas notas fiscais de cada venda, desde o pedido até a confirmação do recebimento.</p><div class="cards" id="invoiceSummary"></div><div id="invoiceControlList"></div></div></section>
 <section id="tab-new" class="hidden"><div class="panel"><div class="row"><h2 id="saleFormTitle">Cadastro de venda</h2><button type="button" class="secondary hidden" id="cancelSaleEdit" onclick="cancelSaleEdit()">Cancelar edição</button></div><form id="saleForm"><div class="grid">
-<div class="field"><label>Data de assinatura</label><input name="signatureDate" type="date" required></div>
+<div class="field"><label>Data de assinatura</label><input name="signatureDate" type="date" max="" required></div>
 <div class="field"><label>Imobiliária</label><select name="brokerageId" id="brokerage" required></select></div>
 <div class="field"><label>Corretor</label><select name="brokerId" id="broker"><option value="">Selecione</option></select></div>
 <div class="field"><label>Cliente</label><input name="clientName" required></div>
