@@ -175,7 +175,7 @@ function bindEvent(selector, eventName, handler) {
 
 function initializeEventHandlers() {
   bindEvent('#saveCatalogEdits', 'click', saveCatalogEdits);
-  bindEvent(document, 'click', event => {
+  document.addEventListener('click', event => {
     if (!catalogEditMode || !catalogPendingEdits.size) return;
     const inside = event.target.closest('#settings-catalogs');
     if (inside) return;
