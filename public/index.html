@@ -14,7 +14,7 @@
 <div class="field"><label>Data de assinatura</label><input name="signatureDate" type="date" max="" required></div>
 <div class="field"><label>Imobiliária</label><select name="brokerageId" id="brokerage" required></select></div>
 <div class="field"><label>Corretor</label><select name="brokerId" id="broker"><option value="">Selecione</option></select></div>
-<div class="field"><label>Agenciador (opcional)</label><select name="agencyBrokerId" id="agencyBroker"><option value="">Sem agenciador</option></select></div>
+<div class="field agency-picker-field"><label>Agenciador (opcional)</label><select name="agencyBrokerId" id="agencyBroker" class="agency-broker-value"><option value="">Sem agenciador</option></select><button type="button" id="agencyPickerToggle" class="secondary agency-picker-toggle" aria-expanded="false" onclick="toggleAgencyPicker()"><span id="agencyPickerSelection">Sem agenciador</span><span>⌄</span></button><div id="agencyPicker" class="agency-picker hidden"><div class="agency-picker-title">1. Selecione a imobiliária</div><div id="agencyBrokerageOptions" class="agency-brokerage-options"></div><div id="agencyBrokerOptions" class="agency-broker-options hidden"><div class="agency-picker-title">2. Selecione o corretor</div><div id="agencyBrokerList"></div></div></div></div>
 <div class="field"><label>Cliente</label><input name="clientName" required></div>
 <div class="field"><label>Construtora</label><select name="builderId" id="builder"><option value="">Selecione (cadastro futuro)</option></select></div>
 <div class="field"><label>Empreendimento</label><input name="development" required></div>
