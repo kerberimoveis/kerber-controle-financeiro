@@ -525,3 +525,25 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
     grid-template-columns:minmax(0,1fr)!important;
   }
 }
+
+
+/* Ordenação: vendas recentes exibe Nota 1 e Nota 2 lado a lado;
+   notas emitidas recentes exibe cada nota em uma linha independente. */
+@media(min-width:521px){
+  #invoiceControlList:not(.invoice-issued-list) .invoice-sale-accordion>.invoice-slot-grid{
+    display:grid!important;
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:14px!important;
+  }
+}
+#invoiceControlList.invoice-issued-list{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  row-gap:14px!important;
+  column-gap:0!important;
+}
+#invoiceControlList.invoice-issued-list>.invoice-issued-row{
+  width:100%!important;
+  max-width:none!important;
+  grid-column:1/-1!important;
+}
