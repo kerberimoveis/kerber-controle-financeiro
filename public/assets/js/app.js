@@ -10,7 +10,7 @@ async function boot(){try{const {data}=await supabaseClient.auth.getSession();if
 
 async function logout(){await supabaseClient.auth.signOut();location.reload()}
 async function loadLookups(){lookups=await api('lookups');$('#brokerage').innerHTML=lookups.brokerages.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('');$('#builder').innerHTML='<option value="">Selecione (cadastro futuro)</option>'+lookups.builders.map(x=>'<option value="'+x.id+'" data-rate="'+(x.default_commission_rate??'')+'">'+esc(x.name)+'</option>').join('');fillBrokers()}
-function fillBrokers(){const id=Number($('#brokerage').value);$('#broker').innerHTML='<option value="">Selecione</option>'+lookups.brokers.filter(x=>x.brokerage_id===id).map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')}
+function fillBrokers(){const id=Number($('#brokerage').value);$('#broker').innerHTML='<option value="">Selecione</option>'+lookups.brokers.filter(x=>Number(x.brokerage_id)===id).map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')}
 
 
 function editSale(id){const s=sales.find(x=>Number(x.id)===Number(id));if(!s)return;if(saleEditMode){saleEditMode=false;$('#toggleSaleEdit').textContent='Editar';$('#salesTable').classList.remove('editing-sales')}const f=$('#saleForm');f.dataset.editId=String(s.id);
@@ -153,6 +153,7 @@ function bindEvent(selector, eventName, handler) {
 }
 
 function initializeEventHandlers() {
+  bindEvent('#brokerage', 'change', fillBrokers);
   bindEvent('#loginForm', 'submit', async e => {
     e.preventDefault();
     $('#loginError').textContent = '';
