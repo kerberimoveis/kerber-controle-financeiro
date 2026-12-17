@@ -54,3 +54,10 @@ html{min-width:320px;scroll-behavior:smooth}body{overflow-x:hidden}img,svg,video
 #invoiceControlList .invoice-sale-accordion > .invoice-list{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:12px!important;width:100%!important;min-width:0!important;}
 #invoiceControlList .invoice-sale-accordion > .invoice-list > .invoice-card{display:block!important;flex:1 1 0!important;width:50%!important;min-width:0!important;max-width:50%!important;grid-column:auto!important;box-sizing:border-box!important;}
 #invoiceControlList .invoice-sale-accordion > .invoice-list > .invoice-card *{min-width:0;overflow-wrap:anywhere;}
+
+
+/* Lista cronológica individual de notas emitidas. */
+.invoice-issued-row{padding:0;overflow:hidden}
+.invoice-issued-row>.invoice-sale-summary{display:block}
+.invoice-issued-content{padding:0 16px 16px}
+.invoice-issued-content>.invoice-card{width:100%;max-width:none;box-sizing:border-box}
