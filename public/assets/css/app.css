@@ -349,3 +349,33 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
   #invoiceControlList .invoice-issued-row>.invoice-sale-summary{padding:13px!important}
   #invoiceControlList .invoice-issued-content{padding:0 10px 10px!important}
 }
+
+
+/* Tela de preparação pós-login: mantém o painel coberto até todos os dados estarem prontos. */
+.app-loading{
+  position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;
+  padding:22px;background:rgba(7,7,7,.97);backdrop-filter:blur(14px);
+}
+.app-loading.hidden{display:none!important}
+.app-loading-card{
+  width:min(440px,100%);padding:34px 30px;text-align:center;
+  background:linear-gradient(150deg,#1b1b1b,#101010);
+  border:1px solid var(--gold-border);border-radius:18px;
+  box-shadow:0 24px 80px #000b;
+}
+.app-loading-brand{font-size:13px;font-weight:850;letter-spacing:3px;color:#f5f1e7}
+.app-loading-brand span{color:var(--gold);font-weight:500}
+.app-loading-spinner{
+  width:44px;height:44px;margin:28px auto 20px;border-radius:50%;
+  border:3px solid rgba(210,173,91,.18);border-top-color:var(--gold);
+  animation:kerber-loading-spin .8s linear infinite;
+}
+.app-loading-card h2{font-size:19px;margin:0 0 9px;color:var(--white)}
+.app-loading-card p{font-size:13px;line-height:1.55;color:var(--muted);margin:0 0 18px}
+.app-loading-track{height:6px;background:#302a1d;border-radius:99px;overflow:hidden}
+.app-loading-track span{display:block;width:0;height:100%;background:linear-gradient(90deg,#a9853d,#f0d28a);border-radius:99px;transition:width .22s ease}
+.app-loading-card small{display:block;margin-top:11px;color:#b9ad96;font-size:11px}
+.app-loading-error{color:#ff9b9b!important;margin-top:15px!important}
+.app-loading-card button{margin-top:16px}
+@keyframes kerber-loading-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.app-loading-spinner{animation:none;border-top-color:var(--gold)}.app-loading-track span{transition:none}}
