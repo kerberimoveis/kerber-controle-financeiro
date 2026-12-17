@@ -37,3 +37,5 @@ header{height:72px;border-bottom:1px solid var(--line);display:flex;align-items:
 .invoice-sale-accordion .invoice-list{padding:0 16px 16px;margin-top:0}
 .invoice-sale-summary:hover{background:#202020}
 @media(max-width:600px){.invoice-sale-heading{align-items:flex-start}.invoice-sale-meta{gap:7px;flex-direction:column;align-items:flex-end}.invoice-sale-summary{padding:14px}}
+
+.sales-filter-controls{display:grid;grid-template-columns:repeat(3,minmax(160px,1fr));gap:14px;margin:16px 0 18px;max-width:900px}.sales-filter-controls .field{gap:6px}.sales-filter-controls label{font-size:12px;color:var(--muted)}.sales-filter-controls input,.sales-filter-controls select{width:100%;padding:9px 10px;background:#101010;border:1px solid #444;border-radius:8px;color:white}@media(max-width:700px){.sales-filter-controls{grid-template-columns:1fr 1fr}}@media(max-width:480px){.sales-filter-controls{grid-template-columns:1fr}}
