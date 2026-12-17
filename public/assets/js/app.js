@@ -63,9 +63,72 @@ function resetCatalogForm(){const f=$('#catalogForm');f.reset();f.dataset.id='';
 function showCatalogForm(){const f=$('#catalogForm');delete f.dataset.id;f.reset();renderCatalogFields();f.classList.remove('hidden');$('#addCatalogButton').classList.add('hidden');$('#catalogMessage').textContent=''}
 function renderCatalogFields(row={}){const t=$('#catalogType').value;let s='<div class="field"><label>Nome</label><input name="name" required value="'+esc(row.name||'')+'"></div>';if(t==='brokers')s+='<div class="field"><label>Imobiliária</label><select name="brokerage_id" required>'+lookups.brokerages.map(x=>'<option value="'+x.id+'" '+(Number(row.brokerage_id)===Number(x.id)?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>';if(t==='builders')s+='<div class="field"><label>Comissão padrão (%) — opcional</label><input name="default_commission_rate" type="number" min="0" max="100" step=".0001" value="'+esc(row.default_commission_rate??'')+'"></div>';if(t==='developments')s+='<div class="field"><label>Construtora</label><select name="builder_id" required>'+lookups.builders.map(x=>'<option value="'+x.id+'" '+(Number(row.builder_id)===Number(x.id)?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>';$('#catalogFields').innerHTML=s}
 function catalogTypeChanged(){const t=$('#catalogType').value;const isAdmins=t==='admins';resetCatalogForm();$('#catalogForm').classList.add('hidden');$('#addCatalogButton').classList.toggle('hidden',isAdmins);$('#catalogFields').classList.toggle('hidden',isAdmins);$('#catalogList').classList.toggle('hidden',isAdmins);$('#catalogAdmins').classList.toggle('hidden',!isAdmins);const feminine=['brokerages','builders','invoice_categories'].includes(t);$('#addCatalogButton').textContent='Adicionar '+(feminine?'Nova':'Novo');if(isAdmins)loadAdmins();else loadCatalog()}
-async function loadCatalog(){try{const t=$('#catalogType').value;if(t==='admins')return;catalogRows=await api('catalog.list',{type:t});renderCatalogFields();const cols=t==='brokers'?['name','brokerage_name']:t==='builders'?['name','default_commission_rate']:t==='developments'?['name','builder_name']:['name'];const labels={name:'Nome',brokerage_name:'Imobiliária',builder_name:'Construtora',default_commission_rate:'Comissão padrão (%)'};$('#catalogList').innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+labels[c]+'</th>').join('')+'<th>Status</th><th>Ações</th></tr></thead><tbody>'+catalogRows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c]??'—')+'</td>').join('')+'<td>'+(r.active?'Ativo':'Inativo')+'</td><td><button type="button" class="secondary" onclick="editCatalog('+r.id+')">Editar</button> <button type="button" class="secondary" onclick="toggleCatalog('+r.id+','+(!r.active)+')">'+(r.active?'Desativar':'Ativar')+'</button></td></tr>').join('')+'</tbody></table>'}catch(e){$('#catalogMessage').textContent=e.message}}
-function editCatalog(id){const r=catalogRows.find(x=>Number(x.id)===Number(id));if(!r)return;$('#catalogForm').dataset.id=id;renderCatalogFields(r);$('#catalogForm').classList.remove('hidden');$('#addCatalogButton').classList.add('hidden');$('#catalogForm').scrollIntoView({behavior:'smooth',block:'nearest'})}
-
+let catalogEditMode=false;
+function toggleCatalogEditMode(){
+ catalogEditMode=!catalogEditMode;
+ $('#toggleCatalogEdit').textContent=catalogEditMode?'Cancelar edição':'Editar';
+ $('#catalogList').classList.toggle('editing-catalog',catalogEditMode);
+}
+function catalogColumns(type){
+ return type==='brokers'?['name','brokerage_name']:type==='builders'?['name','default_commission_rate']:type==='developments'?['name','builder_name']:['name'];
+}
+function catalogCellValue(row,field){
+ if(field==='default_commission_rate')return row[field]??'—';
+ return row[field]??'—';
+}
+async function loadCatalog(){
+ try{
+  const t=$('#catalogType').value;if(t==='admins')return;
+  catalogRows=await api('catalog.list',{type:t});
+  const cols=catalogColumns(t);
+  const labels={name:'Nome',brokerage_name:'Imobiliária',builder_name:'Construtora',default_commission_rate:'Comissão padrão (%)'};
+  $('#catalogList').innerHTML='<table><thead><tr>'+cols.map(field=>'<th>'+labels[field]+'</th>').join('')+'<th>Status</th><th>Ações</th></tr></thead><tbody>'+
+   catalogRows.map(row=>'<tr data-catalog-id="'+row.id+'">'+cols.map(field=>'<td class="catalog-edit-cell" data-field="'+field+'" title="'+(catalogEditMode?'Clique para editar este campo':'')+'">'+esc(catalogCellValue(row,field))+'</td>').join('')+
+   '<td>'+(row.active?'Ativo':'Inativo')+'</td><td>'+(row.active?'<button type="button" class="catalog-delete-button" title="Excluir cadastro" aria-label="Excluir cadastro" onclick="deactivateCatalog('+row.id+',event)">🗑</button>':'<button type="button" class="secondary" onclick="toggleCatalog('+row.id+',true,event)">Reativar</button>')+'</td></tr>').join('')+'</tbody></table>';
+  $('#catalogList').querySelectorAll('.catalog-edit-cell').forEach(cell=>cell.addEventListener('click',()=>{if(catalogEditMode)editCatalogCell(cell)}));
+  $('#catalogList').classList.toggle('editing-catalog',catalogEditMode);
+ }catch(e){$('#catalogMessage').textContent=e.message}
+}
+function editCatalogCell(cell){
+ if(cell.querySelector('input,select'))return;
+ const row=catalogRows.find(item=>Number(item.id)===Number(cell.closest('tr').dataset.catalogId));
+ if(!row)return;
+ const field=cell.dataset.field,type=$('#catalogType').value;
+ let control;
+ if(field==='brokerage_name'||field==='builder_name'){
+  const options=field==='brokerage_name'?lookups.brokerages:lookups.builders;
+  const key=field==='brokerage_name'?'brokerage_id':'builder_id';
+  control=document.createElement('select');control.dataset.key=key;
+  control.innerHTML=options.map(item=>'<option value="'+item.id+'">'+esc(item.name)+'</option>').join('');
+  control.value=String(row[key]??'');
+ }else{
+  control=document.createElement('input');
+  control.value=String(row[field]??'');
+  if(field==='default_commission_rate'){control.type='number';control.min='0';control.max='100';control.step='.0001'}
+  else control.type='text';
+ }
+ control.className='catalog-inline-input';
+ cell.textContent='';cell.appendChild(control);control.focus();if(control.select)control.select();
+ let finished=false;
+ const cancel=()=>{if(finished)return;finished=true;loadCatalog()};
+ const save=async()=>{
+  if(finished)return;finished=true;
+  const key=control.dataset.key||field;
+  const item={...row};
+  item[key]=control.value;
+  try{await api('catalog.save',{type,item});await loadCatalog();await loadLookups()}
+  catch(error){alert(error.message);await loadCatalog()}
+ };
+ control.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();control.blur()}if(event.key==='Escape'){event.preventDefault();cancel()}});
+ control.addEventListener('blur',save,{once:true});
+}
+async function deactivateCatalog(id,event){
+ if(event)event.stopPropagation();
+ const type=$('#catalogType').value;
+ if(!confirm('Excluir este cadastro? Ele será desativado para preservar o histórico e os vínculos existentes.'))return;
+ try{await api('catalog.toggle',{type,id,active:false});await loadCatalog();await loadLookups()}
+ catch(error){alert(error.message)}
+}
 async function toggleCatalog(id,active){if(!confirm((active?'Ativar':'Desativar')+' este cadastro?'))return;try{await api('catalog.toggle',{type:$('#catalogType').value,id,active});await loadCatalog();await loadLookups()}catch(e){alert(e.message)}}
 async function loadAudit(){try{const rows=await api('audit.list');$('#auditList').innerHTML='<table><thead><tr><th>Data/hora</th><th>Administrador</th><th>Ação</th><th>Registro</th><th>Detalhes</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+new Date(r.created_at).toLocaleString('pt-BR')+'</td><td>'+esc(r.administrator_name||'—')+'</td><td>'+esc(r.action)+'</td><td>'+esc(r.entity_type)+' #'+esc(r.entity_id??'—')+'</td><td>'+esc(JSON.stringify(r.details))+'</td></tr>').join('')+'</tbody></table>'}catch(e){$('#auditList').textContent=e.message}}
 
