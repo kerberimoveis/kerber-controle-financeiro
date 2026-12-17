@@ -64,18 +64,39 @@ function showCatalogForm(){const f=$('#catalogForm');delete f.dataset.id;f.reset
 function renderCatalogFields(row={}){const t=$('#catalogType').value;let s='<div class="field"><label>Nome</label><input name="name" required value="'+esc(row.name||'')+'"></div>';if(t==='brokers')s+='<div class="field"><label>Imobiliária</label><select name="brokerage_id" required>'+lookups.brokerages.map(x=>'<option value="'+x.id+'" '+(Number(row.brokerage_id)===Number(x.id)?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>';if(t==='builders')s+='<div class="field"><label>Comissão padrão (%) — opcional</label><input name="default_commission_rate" type="number" min="0" max="100" step=".0001" value="'+esc(row.default_commission_rate??'')+'"></div>';if(t==='developments')s+='<div class="field"><label>Construtora</label><select name="builder_id" required>'+lookups.builders.map(x=>'<option value="'+x.id+'" '+(Number(row.builder_id)===Number(x.id)?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>';$('#catalogFields').innerHTML=s}
 function catalogTypeChanged(){const t=$('#catalogType').value;const isAdmins=t==='admins';catalogEditMode=false;$('#toggleCatalogEdit').textContent='Editar';$('#catalogList').classList.remove('editing-catalog');resetCatalogForm();$('#catalogForm').classList.add('hidden');$('#addCatalogButton').classList.toggle('hidden',isAdmins);$('#catalogFields').classList.toggle('hidden',isAdmins);$('#catalogList').classList.toggle('hidden',isAdmins);$('#catalogAdmins').classList.toggle('hidden',!isAdmins);const feminine=['brokerages','builders','invoice_categories'].includes(t);$('#addCatalogButton').textContent='Adicionar '+(feminine?'Nova':'Novo');if(isAdmins)loadAdmins();else loadCatalog()}
 let catalogEditMode=false;
-function toggleCatalogEditMode(){
- catalogEditMode=!catalogEditMode;
+let catalogPendingEdits=new Map();
+function updateCatalogEditButtons(){
  $('#toggleCatalogEdit').textContent=catalogEditMode?'Cancelar edição':'Editar';
- $('#catalogList').classList.toggle('editing-catalog',catalogEditMode);
+ const save=$('#saveCatalogEdits');if(save)save.classList.toggle('hidden',catalogPendingEdits.size===0);
+}
+function resetCatalogEditState(){
+ catalogPendingEdits.clear();catalogEditMode=false;
+ $('#catalogList').classList.remove('editing-catalog');
+ updateCatalogEditButtons();
+}
+function toggleCatalogEditMode(){
+ if(catalogEditMode){
+  if(catalogPendingEdits.size){
+   if(confirm('Existem alterações não salvas. Deseja salvar antes de sair? Clique em OK para salvar ou Cancelar para descartar.'))saveCatalogEdits();
+   else{resetCatalogEditState();loadCatalog()}
+  }else resetCatalogEditState();
+  return;
+ }
+ catalogEditMode=true;$('#catalogList').classList.add('editing-catalog');updateCatalogEditButtons();
+}
+async function saveCatalogEdits(){
+ if(!catalogPendingEdits.size)return;
+ const changes=[...catalogPendingEdits.values()];
+ try{
+  for(const change of changes)await api('catalog.save',{type:$('#catalogType').value,item:change});
+  catalogPendingEdits.clear();resetCatalogEditState();await loadCatalog();await loadLookups();
+  $('#catalogMessage').textContent='Alterações salvas com sucesso.';
+ }catch(error){alert('Não foi possível salvar todas as alterações: '+error.message);await loadCatalog()}
 }
 function catalogColumns(type){
  return type==='brokers'?['name','brokerage_name']:type==='builders'?['name','default_commission_rate']:type==='developments'?['name','builder_name']:['name'];
 }
-function catalogCellValue(row,field){
- if(field==='default_commission_rate')return row[field]??'—';
- return row[field]??'—';
-}
+function catalogCellValue(row,field){return row[field]??'—'}
 async function loadCatalog(){
  try{
   const t=$('#catalogType').value;if(t==='admins')return;
@@ -84,17 +105,15 @@ async function loadCatalog(){
   const labels={name:'Nome',brokerage_name:'Imobiliária',builder_name:'Construtora',default_commission_rate:'Comissão padrão (%)'};
   $('#catalogList').innerHTML='<table><thead><tr>'+cols.map(field=>'<th>'+labels[field]+'</th>').join('')+'<th>Status</th><th>Ações</th></tr></thead><tbody>'+
    catalogRows.map(row=>'<tr data-catalog-id="'+row.id+'">'+cols.map(field=>'<td class="catalog-edit-cell" data-field="'+field+'" title="'+(catalogEditMode?'Clique para editar este campo':'')+'">'+esc(catalogCellValue(row,field))+'</td>').join('')+
-   '<td>'+(row.active?'Ativo':'Inativo')+'</td><td>'+(row.active?'<button type="button" class="catalog-delete-button" title="Excluir cadastro" aria-label="Excluir cadastro" onclick="deactivateCatalog('+row.id+',event)">🗑</button>':'<button type="button" class="secondary" onclick="toggleCatalog('+row.id+',true,event)">Reativar</button>')+'</td></tr>').join('')+'</tbody></table>';
+   '<td>'+(row.active?'Ativo':'Inativo')+'</td><td class="catalog-actions">'+(row.active?'<button type="button" class="catalog-delete-button" title="Excluir cadastro" aria-label="Excluir cadastro" onclick="deactivateCatalog('+row.id+',event)">🗑</button><button type="button" class="catalog-deactivate-button" onclick="toggleCatalog('+row.id+',false,event)">Desativar</button>':'<button type="button" class="secondary" onclick="toggleCatalog('+row.id+',true,event)">Reativar</button>')+'</td></tr>').join('')+'</tbody></table>';
   $('#catalogList').querySelectorAll('.catalog-edit-cell').forEach(cell=>cell.addEventListener('click',()=>{if(catalogEditMode)editCatalogCell(cell)}));
   $('#catalogList').classList.toggle('editing-catalog',catalogEditMode);
  }catch(e){$('#catalogMessage').textContent=e.message}
 }
 function editCatalogCell(cell){
  if(cell.querySelector('input,select'))return;
- const row=catalogRows.find(item=>Number(item.id)===Number(cell.closest('tr').dataset.catalogId));
- if(!row)return;
- const field=cell.dataset.field,type=$('#catalogType').value;
- let control;
+ const row=catalogRows.find(item=>Number(item.id)===Number(cell.closest('tr').dataset.catalogId));if(!row)return;
+ const field=cell.dataset.field;let control;
  if(field==='brokerage_name'||field==='builder_name'){
   const options=field==='brokerage_name'?lookups.brokerages:lookups.builders;
   const key=field==='brokerage_name'?'brokerage_id':'builder_id';
@@ -102,34 +121,36 @@ function editCatalogCell(cell){
   control.innerHTML=options.map(item=>'<option value="'+item.id+'">'+esc(item.name)+'</option>').join('');
   control.value=String(row[key]??'');
  }else{
-  control=document.createElement('input');
-  control.value=String(row[field]??'');
-  if(field==='default_commission_rate'){control.type='number';control.min='0';control.max='100';control.step='.0001'}
-  else control.type='text';
+  control=document.createElement('input');control.value=String(row[field]??'');
+  if(field==='default_commission_rate'){control.type='number';control.min='0';control.max='100';control.step='.0001'}else control.type='text';
  }
- control.className='catalog-inline-input';
- cell.textContent='';cell.appendChild(control);control.focus();if(control.select)control.select();
- let finished=false;
- const cancel=()=>{if(finished)return;finished=true;loadCatalog()};
- const save=async()=>{
-  if(finished)return;finished=true;
-  const key=control.dataset.key||field;
-  const item={...row};
-  item[key]=control.value;
-  try{await api('catalog.save',{type,item});await loadCatalog();await loadLookups()}
-  catch(error){alert(error.message);await loadCatalog()}
+ control.className='catalog-inline-input';cell.textContent='';cell.appendChild(control);control.focus();if(control.select)control.select();
+ const stage=()=>{
+  const key=control.dataset.key||field;const item={...(catalogPendingEdits.get(Number(row.id))||row)};
+  item[key]=field==='default_commission_rate'?(control.value===''?null:Number(control.value)):control.value;
+  catalogPendingEdits.set(Number(row.id),item);updateCatalogEditButtons();
  };
- control.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();control.blur()}if(event.key==='Escape'){event.preventDefault();cancel()}});
- control.addEventListener('blur',save,{once:true});
+ control.addEventListener('input',stage);control.addEventListener('change',stage);
+ control.addEventListener('keydown',event=>{
+  if(event.key==='Enter'){event.preventDefault();control.blur()}
+  if(event.key==='Escape'){event.preventDefault();loadCatalog()}
+ });
+ control.addEventListener('blur',()=>{if(!catalogPendingEdits.has(Number(row.id)))cell.textContent=esc(catalogCellValue(row,field))},{once:true});
 }
 async function deactivateCatalog(id,event){
  if(event)event.stopPropagation();
- const type=$('#catalogType').value;
- if(!confirm('Excluir este cadastro? Ele será desativado para preservar o histórico e os vínculos existentes.'))return;
- try{await api('catalog.toggle',{type,id,active:false});await loadCatalog();await loadLookups()}
+ if(!confirm('Excluir este cadastro? Para preservar o histórico, o registro será desativado.'))return;
+ try{await api('catalog.toggle',{type:$('#catalogType').value,id,active:false});await loadCatalog();await loadLookups()}
  catch(error){alert(error.message)}
 }
-async function toggleCatalog(id,active){if(!confirm((active?'Ativar':'Desativar')+' este cadastro?'))return;try{await api('catalog.toggle',{type:$('#catalogType').value,id,active});await loadCatalog();await loadLookups()}catch(e){alert(e.message)}}
+async function toggleCatalog(id,active,event){
+ if(event)event.stopPropagation();
+ if(catalogPendingEdits.size){alert('Salve ou cancele as edições antes de alterar o status de um cadastro.');return}
+ if(!confirm((active?'Reativar':'Desativar')+' este cadastro?'))return;
+ try{await api('catalog.toggle',{type:$('#catalogType').value,id,active});await loadCatalog();await loadLookups()}
+ catch(e){alert(e.message)}
+}
+
 async function loadAudit(){try{const rows=await api('audit.list');$('#auditList').innerHTML='<table><thead><tr><th>Data/hora</th><th>Administrador</th><th>Ação</th><th>Registro</th><th>Detalhes</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+new Date(r.created_at).toLocaleString('pt-BR')+'</td><td>'+esc(r.administrator_name||'—')+'</td><td>'+esc(r.action)+'</td><td>'+esc(r.entity_type)+' #'+esc(r.entity_id??'—')+'</td><td>'+esc(JSON.stringify(r.details))+'</td></tr>').join('')+'</tbody></table>'}catch(e){$('#auditList').textContent=e.message}}
 
 async function loadAdmins(){const a=await api('admins.list');$('#adminList').innerHTML='<div class="table-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Situação</th><th>Ações</th></tr></thead><tbody>'+a.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.email)+'</td><td>'+(x.active?'Ativo':'Inativo')+'</td><td><button class="secondary" onclick="toggleAdmin('+x.id+','+(!x.active)+')">'+(x.active?'Desativar':'Reativar')+'</button><details><summary>Alterar senha</summary><form class="password-form" onsubmit="changeAdminPassword(event,'+x.id+')" style="min-width:250px;padding:10px 0"><div class="field"><label>Nova senha (8 a 128 caracteres, 1 número e 1 caractere especial)</label><input name="password" type="password" minlength="8" maxlength="128" pattern="(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,128}" title="Use pelo menos 8 caracteres, incluindo 1 número e 1 caractere especial." autocomplete="new-password" required></div><div class="field" style="margin-top:8px"><label>Confirmar nova senha</label><input name="confirmPassword" type="password" minlength="8" maxlength="128" pattern="(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,128}" title="Use pelo menos 8 caracteres, incluindo 1 número e 1 caractere especial." autocomplete="new-password" required></div><div class="form-actions"><button type="submit">Salvar nova senha</button></div><p class="muted password-message"></p></form></details></td></tr>').join('')+'</tbody></table></div>'}
@@ -153,6 +174,14 @@ function bindEvent(selector, eventName, handler) {
 }
 
 function initializeEventHandlers() {
+  bindEvent('#saveCatalogEdits', 'click', saveCatalogEdits);
+  bindEvent(document, 'click', event => {
+    if (!catalogEditMode || !catalogPendingEdits.size) return;
+    const inside = event.target.closest('#settings-catalogs');
+    if (inside) return;
+    if (confirm('Você fez alterações que ainda não foram salvas. Deseja salvar antes de sair? Clique em OK para salvar ou Cancelar para descartar.')) saveCatalogEdits();
+    else { resetCatalogEditState(); loadCatalog(); }
+  });
   bindEvent('#brokerage', 'change', fillBrokers);
   bindEvent('#loginForm', 'submit', async e => {
     e.preventDefault();
