@@ -48,3 +48,9 @@ html{min-width:320px;scroll-behavior:smooth}body{overflow-x:hidden}img,svg,video
 /* Força duas colunas para as notas de cada venda, em qualquer largura/status. */
 #invoiceControlList .invoice-sale-accordion > .invoice-list{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important;width:100%;}
 #invoiceControlList .invoice-sale-accordion > .invoice-list > .invoice-card{display:block!important;width:auto!important;min-width:0!important;max-width:none!important;grid-column:auto!important;}
+
+
+/* Layout definitivo: as duas posições de nota permanecem na mesma linha. */
+#invoiceControlList .invoice-sale-accordion > .invoice-list{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:12px!important;width:100%!important;min-width:0!important;}
+#invoiceControlList .invoice-sale-accordion > .invoice-list > .invoice-card{display:block!important;flex:1 1 0!important;width:50%!important;min-width:0!important;max-width:50%!important;grid-column:auto!important;box-sizing:border-box!important;}
+#invoiceControlList .invoice-sale-accordion > .invoice-list > .invoice-card *{min-width:0;overflow-wrap:anywhere;}
