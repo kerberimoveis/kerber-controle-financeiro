@@ -2,7 +2,9 @@ const $=s=>document.querySelector(s);let lookups={brokerages:[],brokers:[],build
 let settingsCache={},catalogRows=[];
 const supabaseClient=window.supabase.createClient('https://onspunarilnyylvjxacs.supabase.co','sb_publishable_ndBT9AvNuVgLMjCm_8S2ng_gEAG4cyV',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
-const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});const formatDate=v=>{if(!v)return '—';const p=String(v).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:'—'};
+const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+function localDateISO(){const d=new Date();const y=d.getFullYear();const m=String(d.getMonth()+1).padStart(2,'0');const day=String(d.getDate()).padStart(2,'0');return y+'-'+m+'-'+day;}
+function applySignatureDateLimit(){const input=$('#saleForm')?.elements?.signatureDate;if(input)input.max=localDateISO();}const formatDate=v=>{if(!v)return '—';const p=String(v).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:'—'};
 async function api(action,payload={}){const {data,error}=await supabaseClient.functions.invoke('financeiro-api',{body:{action,...payload}});if(error)throw new Error(data?.error||error.message||'Falha na solicitação');if(data?.error)throw new Error(data.error);return data}
 function showMainMenu(){showTab('home')}
 function showTab(t){document.querySelectorAll('[id^=tab-]').forEach(x=>x.classList.add('hidden'));$('#tab-'+t).classList.remove('hidden');const activeTab=t==='new'?'sales':t;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===activeTab));$('#backButton').classList.add('hidden');$('#pageTitle').textContent=({home:'Visão geral',sales:'Vendas',new:'Cadastro de venda',invoices:'Notas',settings:'Configurações'})[t]||'Kerber Financeiro';$('#pageSubtitle').textContent=({home:'Visão consolidada das quatro imobiliárias',sales:'Consulte e gerencie as vendas cadastradas',new:'Informe os dados da nova venda',invoices:'Controle e acompanhamento das notas fiscais',settings:''})[t]||'';if(t==='sales')loadSales();if(t==='invoices')loadInvoiceControl();if(t==='home')loadHome();if(t==='settings'){document.querySelectorAll('.settings-section').forEach(x=>x.classList.add('hidden'));$('.settings-home').classList.remove('hidden');loadSettings()}}
@@ -190,6 +192,7 @@ function bindEvent(selector, eventName, handler) {
 }
 
 function initializeEventHandlers() {
+  applySignatureDateLimit();
   bindEvent('#saveCatalogEdits', 'click', saveCatalogEdits);
   document.addEventListener('click', event => {
     if (!catalogEditMode || !catalogPendingEdits.size) return;
@@ -229,6 +232,16 @@ function initializeEventHandlers() {
     e.preventDefault();
     const form = e.currentTarget;
     const values = Object.fromEntries(new FormData(form));
+    const today = localDateISO();
+    const dateInput = form.elements.signatureDate;
+    dateInput.max = today;
+    if (!values.signatureDate || values.signatureDate > today) {
+      $('#saleMessage').textContent = 'A data de assinatura deve ser hoje ou uma data anterior. Datas futuras não são permitidas.';
+      dateInput.setCustomValidity('Selecione hoje ou uma data anterior.');
+      dateInput.reportValidity();
+      dateInput.setCustomValidity('');
+      return;
+    }
     const id = form.dataset.editId;
     try {
       if (id) {
