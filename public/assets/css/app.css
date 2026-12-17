@@ -61,3 +61,10 @@ html{min-width:320px;scroll-behavior:smooth}body{overflow-x:hidden}img,svg,video
 .invoice-issued-row>.invoice-sale-summary{display:block}
 .invoice-issued-content{padding:0 16px 16px}
 .invoice-issued-content>.invoice-card{width:100%;max-width:none;box-sizing:border-box}
+
+
+/* Notas emitidas: cada nota é um cartão independente, em duas colunas. */
+#invoiceControlList.invoice-issued-list{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important;align-items:start!important;}
+#invoiceControlList.invoice-issued-list>.invoice-card{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;grid-column:auto!important;}
+#invoiceControlList.invoice-issued-list>.invoice-card form{min-width:0}
+@media(max-width:520px){#invoiceControlList.invoice-issued-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}#invoiceControlList.invoice-issued-list>.invoice-card{padding:9px!important}}
