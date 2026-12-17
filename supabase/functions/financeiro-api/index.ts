@@ -167,6 +167,34 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       }); return { ok: true, id };
     }
 
+    case "sales.delete": {
+      const id = positiveId(body.saleId);
+      const password = String(body.password || "");
+      if (!password || password.length > 256) throw new HttpError(400, "Informe a senha do administrador.");
+      const { data: verified, error: passwordError } = await authAdmin.auth.signInWithPassword({
+        email: admin.email,
+        password,
+      });
+      if (passwordError || !verified.user || verified.user.id !== admin.auth_user_id) {
+        throw new HttpError(403, "Senha do administrador incorreta.");
+      }
+      const result = await db.begin(async tx => {
+        const rows = await tx`SELECT id, client_name, signature_date FROM financeiro.sales WHERE id = ${id} FOR UPDATE`;
+        if (!rows.length) throw new HttpError(404, "Venda não encontrada.");
+        const sale = rows[0];
+        const invoices = await tx`SELECT id, invoice_slot, paid FROM financeiro.invoices WHERE sale_id = ${id} ORDER BY invoice_slot`;
+        await tx`DELETE FROM financeiro.invoices WHERE sale_id = ${id}`;
+        await tx`DELETE FROM financeiro.sales WHERE id = ${id}`;
+        await audit(tx, admin.id, "delete", "sale", id, {
+          clientName: sale.client_name,
+          signatureDate: sale.signature_date,
+          deletedInvoices: invoices.map((invoice: any) => ({ id: invoice.id, slot: invoice.invoice_slot, paid: invoice.paid })),
+        });
+        return { id, deletedInvoices: invoices.length };
+      });
+      return { ok: true, ...result };
+    }
+
     case "sales.setCefSigned": {
       const id = positiveId(body.saleId); const cefSigned = body.cefSigned === true;
       const result = await db.begin(async tx => {
