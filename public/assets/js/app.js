@@ -47,16 +47,18 @@ function invoiceCard(s,slot){
    '</div></div>';
  }
  return '<div class="invoice-card" id="invoice-card-'+inv.id+'"><h3>Nota fiscal '+slot+' · <span class="status">'+(invoiceStatusLabels[inv.status]||'Aguardando pedido')+'</span></h3><form onsubmit="saveInvoice(event,'+inv.id+')"><div class="grid">'+
- '<div class="field"><label>Status</label><select name="status" '+disabled+'>'+statusOptions.map(([k,v])=>'<option value="'+k+'" '+(inv.status===k?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'+
+ '<div class="field"><label>Status</label><select name="status" '+disabled+' onchange="toggleInvoiceFields(this)">'+statusOptions.map(([k,v])=>'<option value="'+k+'" '+(inv.status===k?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'+
+ '<div class="invoice-emission-fields '+(inv.status==='aguardando_pagamento'?'':'hidden')+'"><div class="grid">'+
  '<div class="field"><label>Data NF</label><input name="date" type="date" value="'+date+'" '+disabled+'></div>'+
  '<div class="field"><label>Nº NF</label><input name="number" value="'+esc(inv.number||'')+'" '+disabled+'></div>'+
  '<div class="field"><label>Valor NF (R$)</label><input name="gross" type="number" min="0" step=".01" value="'+gross+'" '+disabled+'></div>'+
  '<div class="field"><label>Imposto NF (%)</label><input name="taxRate" type="number" min="0" max="100" step=".0001" value="'+tax+'" '+disabled+'></div>'+
- '<div class="field"><label>Valor NF líquido</label><div class="invoice-net">'+net+'</div></div></div>'+
+ '<div class="field"><label>Valor NF líquido</label><div class="invoice-net">'+net+'</div></div></div></div>'+
  (inv.paid?'<p class="status">Recebida em '+formatDate(inv.receivedAt)+'</p>':'<div class="form-actions"><button type="submit">Salvar nota</button><button type="button" class="invoice-delete-button" onclick="deleteInvoice('+inv.id+','+slot+')">Excluir nota</button></div>')+'</form>'+
  (!inv.paid&&inv.status==='aguardando_pagamento'&&inv.date&&inv.number&&inv.gross!=null&&inv.taxRate!=null?'<form class="form-actions" onsubmit="markInvoicePaid(event,'+inv.id+')"><div class="field"><label>Data de recebimento</label><input name="receivedAt" type="date" required></div><button type="submit" class="secondary">Confirmar pagamento da construtora</button></form>':'')+
  payouts+'</div>';
 }
+function toggleInvoiceFields(select){const form=select?.closest('form');const fields=form?.querySelector('.invoice-emission-fields');if(fields)fields.classList.toggle('hidden',select.value!=='aguardando_pagamento');}
 async function createInvoice(saleId,slot){try{await api('invoices.create',{saleId,slot});await loadSales()}catch(e){alert(e.message)}}
 async function saveInvoice(event,id){event.preventDefault();const f=Object.fromEntries(new FormData(event.target));try{await api('invoices.update',{invoiceId:id,invoice:f});await loadSales()}catch(e){alert(e.message)}}
 async function deleteInvoice(id,slot){if(!confirm('Excluir permanentemente a nota fiscal '+slot+'? Esta ação não poderá ser desfeita.'))return;try{await api('invoices.delete',{invoiceId:id});await loadSales();await loadHome()}catch(e){alert(e.message)}}
