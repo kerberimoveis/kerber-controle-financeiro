@@ -12,3 +12,5 @@ header{height:72px;border-bottom:1px solid var(--line);display:flex;align-items:
 .sales-invoice-links{white-space:nowrap}.invoice-number-link,.invoice-manage-link{background:transparent!important;color:var(--gold)!important;border:0!important;padding:4px 2px!important;font-weight:700;text-decoration:underline;text-underline-offset:3px}.invoice-number-link:hover,.invoice-manage-link:hover{color:#f0d28a!important}.invoice-focus-highlight{border-color:var(--gold)!important;box-shadow:0 0 0 2px rgba(201,163,74,.22)}
 
 .invoice-payouts{margin-top:16px;padding-top:12px;border-top:1px solid #383838}.invoice-payouts h4{margin:0 0 10px;color:var(--gold);font-size:13px}.invoice-payouts .form-actions{display:flex;flex-wrap:wrap;gap:8px}.invoice-payouts button{font-size:12px;padding:8px 10px}.invoice-payouts button:disabled{opacity:.7;cursor:default}
+
+.invoice-sort-control{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}.invoice-sort-control label{font-size:13px;color:var(--muted)}.invoice-sort-control select{min-width:220px;max-width:100%}
