@@ -1,0 +1,183 @@
+const $=s=>document.querySelector(s);let lookups={brokerages:[],brokers:[],builders:[]},sales=[];
+let settingsCache={},catalogRows=[];
+const supabaseClient=window.supabase.createClient('https://onspunarilnyylvjxacs.supabase.co','sb_publishable_ndBT9AvNuVgLMjCm_8S2ng_gEAG4cyV',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});const formatDate=v=>{if(!v)return '—';const p=String(v).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:'—'};
+async function api(action,payload={}){const {data,error}=await supabaseClient.functions.invoke('financeiro-api',{body:{action,...payload}});if(error)throw new Error(data?.error||error.message||'Falha na solicitação');if(data?.error)throw new Error(data.error);return data}
+function showMainMenu(){showTab('home')}
+function showTab(t){document.querySelectorAll('[id^=tab-]').forEach(x=>x.classList.add('hidden'));$('#tab-'+t).classList.remove('hidden');const activeTab=t==='new'?'sales':t;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===activeTab));$('#backButton').classList.add('hidden');$('#pageTitle').textContent=({home:'Visão geral',sales:'Vendas',new:'Cadastro de venda',invoices:'Notas',settings:'Configurações'})[t]||'Kerber Financeiro';$('#pageSubtitle').textContent=({home:'Visão consolidada das quatro imobiliárias',sales:'Consulte e gerencie as vendas cadastradas',new:'Informe os dados da nova venda',invoices:'Controle e acompanhamento das notas fiscais',settings:''})[t]||'';if(t==='sales')loadSales();if(t==='invoices')loadInvoiceControl();if(t==='home')loadHome();if(t==='settings'){document.querySelectorAll('.settings-section').forEach(x=>x.classList.add('hidden'));$('.settings-home').classList.remove('hidden');loadSettings()}}
+async function boot(){try{const {data}=await supabaseClient.auth.getSession();if(data.session){const s=await api('session');$('#login').classList.add('hidden');$('#app').classList.remove('hidden');$('#userbar').classList.remove('hidden');$('#adminName').textContent=s.administrator.name;await loadLookups();await loadSettings();showMainMenu()}}catch(e){console.error(e);await supabaseClient.auth.signOut()}}
+
+async function logout(){await supabaseClient.auth.signOut();location.reload()}
+async function loadLookups(){lookups=await api('lookups');$('#brokerage').innerHTML=lookups.brokerages.map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('');$('#builder').innerHTML='<option value="">Selecione (cadastro futuro)</option>'+lookups.builders.map(x=>'<option value="'+x.id+'" data-rate="'+(x.default_commission_rate??'')+'">'+esc(x.name)+'</option>').join('');fillBrokers()}
+function fillBrokers(){const id=Number($('#brokerage').value);$('#broker').innerHTML='<option value="">Selecione</option>'+lookups.brokers.filter(x=>x.brokerage_id===id).map(x=>'<option value="'+x.id+'">'+esc(x.name)+'</option>').join('')}
+
+
+function editSale(id){const s=sales.find(x=>Number(x.id)===Number(id));if(!s)return;if(saleEditMode){saleEditMode=false;$('#toggleSaleEdit').textContent='Editar';$('#salesTable').classList.remove('editing-sales')}const f=$('#saleForm');f.dataset.editId=String(s.id);
+f.elements.signatureDate.value=String(s.signature_date).slice(0,10);f.elements.brokerageId.value=String(s.brokerage_id);fillBrokers();f.elements.brokerId.value=s.broker_id?String(s.broker_id):'';
+f.elements.clientName.value=s.client_name||'';f.elements.builderId.value=s.builder_id?String(s.builder_id):'';f.elements.development.value=s.development||'';
+f.elements.gvv.value=s.gvv??'';f.elements.commissionRate.value=s.commission_rate??'';f.elements.grossCommissionOverride.value=s.gross_commission_override??'';f.elements.expectedTaxRate.value=s.expected_tax_rate??0;
+$('#saleFormTitle').textContent='Editar venda';$('#saleSubmitButton').textContent='Salvar alterações';$('#cancelSaleEdit').classList.remove('hidden');$('#saleMessage').textContent='Editando venda #'+s.id;showTab('new')}
+function cancelSaleEdit(){const f=$('#saleForm');f.reset();delete f.dataset.editId;$('#saleFormTitle').textContent='Cadastro de venda';$('#saleSubmitButton').textContent='Salvar venda';$('#cancelSaleEdit').classList.add('hidden');$('#saleMessage').textContent='';saleEditMode=false;$('#toggleSaleEdit').textContent='Editar';$('#salesTable').classList.remove('editing-sales');showTab('sales')}
+
+const invoiceStatusLabels={aguardando_pedido:'Aguardando pedido da nota',pedido_recebido:'Pedido recebido',nota_emitida:'Nota emitida',aguardando_pagamento:'Aguardando pagamento',paga:'Paga'};
+function invoiceCard(s,slot){
+ const inv=s.invoices.find(i=>Number(i.slot)===slot);
+ if(!inv)return '<div class="invoice-card"><h3>Nota fiscal '+slot+'</h3><p class="muted">Ainda não cadastrada.</p><button onclick="createInvoice('+s.id+','+slot+')">Adicionar nota '+slot+'</button></div>';
+ const disabled=inv.paid?'disabled':'', date=inv.date?String(inv.date).slice(0,10):'', gross=inv.gross??'', tax=inv.taxRate??'', net=inv.net==null?'—':money(inv.net);
+ return '<div class="invoice-card"><h3>Nota fiscal '+slot+' · <span class="status">'+(invoiceStatusLabels[inv.status]||'Aguardando pedido')+'</span></h3><form onsubmit="saveInvoice(event,'+inv.id+')"><div class="grid">'+
+ '<div class="field"><label>Status</label><select name="status" '+disabled+'>'+Object.entries(invoiceStatusLabels).filter(([k])=>{const order=['aguardando_pedido','pedido_recebido','nota_emitida','aguardando_pagamento'];return order.indexOf(k)>=order.indexOf(inv.status)&&order.indexOf(k)<=Math.min(order.indexOf(inv.status)+1,3)}).map(([k,v])=>'<option value="'+k+'" '+(inv.status===k?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'+
+ '<div class="field"><label>Data NF</label><input name="date" type="date" value="'+date+'" '+disabled+'></div>'+
+ '<div class="field"><label>Nº NF</label><input name="number" value="'+esc(inv.number||'')+'" '+disabled+'></div>'+
+ '<div class="field"><label>Valor NF (R$)</label><input name="gross" type="number" min="0" step=".01" value="'+gross+'" '+disabled+'></div>'+
+ '<div class="field"><label>Imposto NF (%)</label><input name="taxRate" type="number" min="0" max="100" step=".0001" value="'+tax+'" '+disabled+'></div>'+
+ '<div class="field"><label>Valor NF líquido</label><div class="invoice-net">'+net+'</div></div></div>'+
+ (inv.paid?'<p class="status">Recebida em '+formatDate(inv.receivedAt)+'</p>':'<div class="form-actions"><button type="submit">Salvar nota</button></div>')+'</form>'+
+ (!inv.paid&&inv.status==='aguardando_pagamento'&&inv.date&&inv.number&&inv.gross!=null&&inv.taxRate!=null?'<form class="form-actions" onsubmit="markInvoicePaid(event,'+inv.id+')"><div class="field"><label>Data de recebimento</label><input name="receivedAt" type="date" required></div><button type="submit" class="secondary">Marcar como paga</button></form>':'')+'</div>';
+}
+async function createInvoice(saleId,slot){try{await api('invoices.create',{saleId,slot});await loadSales()}catch(e){alert(e.message)}}
+async function saveInvoice(event,id){event.preventDefault();const f=Object.fromEntries(new FormData(event.target));try{await api('invoices.update',{invoiceId:id,invoice:f});await loadSales()}catch(e){alert(e.message)}}
+async function markInvoicePaid(event,id){event.preventDefault();const f=Object.fromEntries(new FormData(event.target));if(!confirm('Confirmar que esta nota foi recebida e marcar como paga?'))return;try{await api('invoices.markPaid',{invoiceId:id,receivedAt:f.receivedAt});await loadSales();await loadHome()}catch(e){alert(e.message)}}
+async function setCefSigned(id,checked){try{await api('sales.setCefSigned',{saleId:id,cefSigned:checked});const s=sales.find(x=>Number(x.id)===Number(id));if(s)s.cef_signed=checked}catch(e){alert(e.message);await loadSales()}}
+let saleDeleteTarget=null;
+function openSaleDelete(id,event){if(event)event.stopPropagation();const s=sales.find(x=>Number(x.id)===Number(id));if(!s)return;saleDeleteTarget=Number(id);$('#deleteSaleInfo').textContent='Você está prestes a excluir permanentemente a venda de '+s.client_name+'. As notas fiscais vinculadas também serão excluídas.';$('#deleteSalePassword').value='';$('#deleteSaleError').textContent='';$('#deleteSaleModal').classList.remove('hidden');$('#deleteSalePassword').focus()}
+function closeSaleDelete(){saleDeleteTarget=null;$('#deleteSaleModal').classList.add('hidden');$('#deleteSalePassword').value='';$('#deleteSaleError').textContent=''}
+async function confirmSaleDelete(event){event.preventDefault();if(!saleDeleteTarget)return;const password=$('#deleteSalePassword').value;const button=$('#deleteSaleConfirm');button.disabled=true;$('#deleteSaleError').textContent='Verificando senha e excluindo venda...';try{await api('sales.delete',{saleId:saleDeleteTarget,password});closeSaleDelete();saleEditMode=false;$('#toggleSaleEdit').textContent='Editar';$('#salesTable').classList.remove('editing-sales');await loadSales();alert('Venda excluída com sucesso.')}catch(e){$('#deleteSaleError').textContent=e.message}finally{button.disabled=false}}
+let saleEditMode=false;function toggleSaleEditMode(){saleEditMode=!saleEditMode;$('#toggleSaleEdit').textContent=saleEditMode?'Cancelar edição':'Editar';$('#salesTable').classList.toggle('editing-sales',saleEditMode)}
+async function loadSales(){sales=await api('sales.list');$('#salesTable').innerHTML='<table><thead><tr><th>Assinatura</th><th>Imobiliária</th><th>Corretor</th><th>Cliente</th><th>Construtora</th><th>Empreendimento</th><th>Assinado CEF?</th><th>VGV</th><th>Comissão bruta</th><th>Notas fiscais</th><th class="sale-delete-cell">Excluir</th></tr></thead><tbody>'+sales.map(s=>{const gross=s.gross_commission_override??Number(s.gvv)*Number(s.commission_rate)/100;return '<tr data-sale-id="'+s.id+'"><td>'+formatDate(s.signature_date)+'</td><td>'+esc(s.brokerage_name)+'</td><td>'+esc(s.broker_name||'—')+'</td><td>'+esc(s.client_name)+'</td><td>'+esc(s.builder_name||'—')+'</td><td>'+esc(s.development)+'</td><td>'+'<input type="checkbox" aria-label="Assinado CEF" '+(s.cef_signed?'checked':'')+' onchange="setCefSigned('+s.id+',this.checked)">'+'</td><td>'+money(s.gvv)+'</td><td>'+money(gross)+'</td><td><details><summary>'+s.invoices.length+'/2 notas cadastradas · Gerenciar</summary><div class="invoice-list">'+invoiceCard(s,1)+invoiceCard(s,2)+'</div></details></td><td class="sale-delete-cell"><button type="button" class="sale-delete-button" title="Excluir venda" aria-label="Excluir venda" onclick="openSaleDelete('+s.id+',event)">🗑</button></td></tr>'}).join('')+'</tbody></table>';$('#salesTable').querySelectorAll('tbody tr').forEach(row=>row.addEventListener('click',e=>{if(!saleEditMode||e.target.closest('input,button,details,summary,a,select'))return;editSale(Number(row.dataset.saleId))}));$('#recent').innerHTML=sales.slice(0,5).map(s=>'<p>'+esc(s.client_name)+' <span class="muted">· '+esc(s.brokerage_name)+' · '+money(s.gvv)+'</span></p>').join('')||'Nenhuma venda cadastrada.'}
+async function loadInvoiceControl(){try{const rows=await api('sales.list');const all=rows.flatMap(s=>(s.invoices||[]).map(i=>({...i,sale:s})));const paid=all.filter(i=>i.paid||i.status==='paga').length;const waiting=all.filter(i=>i.status==='aguardando_pagamento'&&!i.paid).length;$('#invoiceSummary').innerHTML=[['Notas cadastradas',all.length],['Aguardando pagamento',waiting],['Notas pagas',paid]].map(([a,b])=>'<div class="card"><small>'+a+'</small><b>'+b+'</b></div>').join('');$('#invoiceControlList').innerHTML=rows.map(s=>'<div class="panel" style="margin:12px 0"><div class="row"><div><h2 style="margin:0 0 5px">'+esc(s.client_name)+'</h2><span class="muted">'+esc(s.brokerage_name)+' · '+esc(s.builder_name||'Construtora não informada')+' · '+esc(s.development)+'</span></div><span class="status">'+(s.invoices||[]).length+'/2 notas cadastradas</span></div><div class="invoice-list">'+invoiceCard(s,1)+invoiceCard(s,2)+'</div></div>').join('')||'<p class="muted">Nenhuma venda cadastrada.</p>'}catch(e){$('#invoiceControlList').textContent=e.message}}
+async function loadHome(){await loadSales();const x=await api('summary');const items=[['Vendas cadastradas',x.sales_count],['Comissão bruta prevista',money(x.gross_expected)],['Comissão líquida prevista',money(x.net_expected)],['Notas aguardando pagamento',x.pending_invoices],['Total bruto recebido',money(x.paid_gross)],['Total líquido recebido',money(x.paid_net)]];$('#summary').innerHTML=items.map(([a,b])=>'<div class="card"><small>'+a+'</small><b>'+b+'</b></div>').join('')}
+let inactivityTimer=null;function startSessionTimeout(){if(inactivityTimer)clearTimeout(inactivityTimer);const minutes=Math.max(5,Math.min(1440,Number(settingsCache.session_timeout_minutes)||60));const reset=()=>{if(inactivityTimer)clearTimeout(inactivityTimer);inactivityTimer=setTimeout(async()=>{await supabaseClient.auth.signOut();alert('Sua sessão foi encerrada por inatividade. Entre novamente.');location.reload()},minutes*60000)};['click','keydown','mousemove','scroll','touchstart'].forEach(ev=>document.addEventListener(ev,reset,{passive:true}));reset()}
+function showSettingsHome(){document.querySelectorAll('.settings-section').forEach(x=>x.classList.add('hidden'));$('.settings-home').classList.remove('hidden');$('#pageTitle').textContent='Configurações';$('#pageSubtitle').textContent='';$('#backButton').classList.add('hidden')}
+function showSettingsSection(name){$('.settings-home').classList.add('hidden');document.querySelectorAll('.settings-section').forEach(x=>x.classList.add('hidden'));$('#settings-'+name).classList.remove('hidden');$('#pageTitle').textContent=({catalogs:'Cadastros básicos',finance:'Regras financeiras',invoices:'Notas fiscais',branding:'Personalização',reports:'Relatórios',security:'Segurança e auditoria'})[name]||'Configurações';$('#pageSubtitle').textContent='';$('#backButton').classList.remove('hidden');$('#backButton').onclick=showSettingsHome;if(name==='catalogs')loadCatalog();if(name==='security')loadAudit()}
+function applyBranding(){const root=document.documentElement;if(settingsCache.brand_primary_color)root.style.setProperty('--gold',settingsCache.brand_primary_color);if(settingsCache.brand_secondary_color)root.style.setProperty('--bg',settingsCache.brand_secondary_color);if(settingsCache.system_name)document.title=settingsCache.system_name+' | Kerber Imóveis';}
+function setFormValues(id,keys,defaults={}){const f=$('#'+id);keys.forEach(k=>{let v=settingsCache[k];if(v===undefined)v=defaults[k]??'';if(Array.isArray(v)||typeof v==='object'&&v!==null)v=JSON.stringify(v);if(typeof v==='boolean')v=String(v);if(f.elements[k])f.elements[k].value=v})}
+async function loadSettings(){try{const r=await api('settings.get');settingsCache=r.settings||{};setFormValues('financeSettings',['default_tax_rate','decimal_places','rounding_mode'],{default_tax_rate:0,decimal_places:2,rounding_mode:'half_up'});setFormValues('invoiceSettings',['invoice_required_fields','invoice_followup_days','invoice_notifications','invoice_categories_notes'],{invoice_required_fields:'Data NF, Número NF, Valor NF, Imposto NF',invoice_followup_days:7,invoice_notifications:false});setFormValues('brandingSettings',['system_name','logo_url','brand_primary_color','brand_secondary_color','pdf_header','pdf_footer'],{system_name:'Kerber Controle Financeiro',brand_primary_color:'#c9a34a',brand_secondary_color:'#171717',pdf_header:'Kerber Imóveis'});setFormValues('reportSettings',['pdf_fields','report_default_filters','report_brokerages','report_export_format','report_default_period'],{pdf_fields:['cliente','imobiliaria','vgv'],report_default_filters:{},report_brokerages:[],report_export_format:'pdf',report_default_period:'month'});setFormValues('securitySettings',['session_timeout_minutes'],{session_timeout_minutes:60});$('#expectedTaxRate').value=settingsCache.default_tax_rate??0;await loadCatalog();startSessionTimeout();applyBranding()}catch(e){console.error(e)}}
+async function saveSettings(event,keys,msgId){event.preventDefault();const f=event.currentTarget,values={};keys.forEach(k=>{let v=f.elements[k].value;if(['default_tax_rate','invoice_followup_days','session_timeout_minutes','decimal_places'].includes(k))v=Number(v);if(k==='invoice_notifications')v=v==='true';if(['pdf_fields','report_default_filters','report_brokerages'].includes(k)){try{v=JSON.parse(v||'{}')}catch(e){throw new Error('JSON inválido no campo '+k)}}values[k]=v});try{await api('settings.update',{settings:values});Object.assign(settingsCache,values);$('#'+msgId).textContent='Configurações salvas com sucesso.';if(values.default_tax_rate!==undefined)$('#expectedTaxRate').value=values.default_tax_rate}catch(e){$('#'+msgId).textContent=e.message}}
+
+
+
+
+
+function resetCatalogForm(){const f=$('#catalogForm');f.reset();f.dataset.id='';f.classList.add('hidden');$('#addCatalogButton').classList.remove('hidden');$('#catalogMessage').textContent='';renderCatalogFields()}
+function showCatalogForm(){const f=$('#catalogForm');delete f.dataset.id;f.reset();renderCatalogFields();f.classList.remove('hidden');$('#addCatalogButton').classList.add('hidden');$('#catalogMessage').textContent=''}
+function renderCatalogFields(row={}){const t=$('#catalogType').value;let s='<div class="field"><label>Nome</label><input name="name" required value="'+esc(row.name||'')+'"></div>';if(t==='brokers')s+='<div class="field"><label>Imobiliária</label><select name="brokerage_id" required>'+lookups.brokerages.map(x=>'<option value="'+x.id+'" '+(Number(row.brokerage_id)===Number(x.id)?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>';if(t==='builders')s+='<div class="field"><label>Comissão padrão (%) — opcional</label><input name="default_commission_rate" type="number" min="0" max="100" step=".0001" value="'+esc(row.default_commission_rate??'')+'"></div>';if(t==='developments')s+='<div class="field"><label>Construtora</label><select name="builder_id" required>'+lookups.builders.map(x=>'<option value="'+x.id+'" '+(Number(row.builder_id)===Number(x.id)?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></div>';$('#catalogFields').innerHTML=s}
+function catalogTypeChanged(){const t=$('#catalogType').value;const isAdmins=t==='admins';resetCatalogForm();$('#catalogForm').classList.add('hidden');$('#addCatalogButton').classList.toggle('hidden',isAdmins);$('#catalogFields').classList.toggle('hidden',isAdmins);$('#catalogList').classList.toggle('hidden',isAdmins);$('#catalogAdmins').classList.toggle('hidden',!isAdmins);const feminine=['brokerages','builders','invoice_categories'].includes(t);$('#addCatalogButton').textContent='Adicionar '+(feminine?'Nova':'Novo');if(isAdmins)loadAdmins();else loadCatalog()}
+async function loadCatalog(){try{const t=$('#catalogType').value;if(t==='admins')return;catalogRows=await api('catalog.list',{type:t});renderCatalogFields();const cols=t==='brokers'?['name','brokerage_name']:t==='builders'?['name','default_commission_rate']:t==='developments'?['name','builder_name']:['name'];const labels={name:'Nome',brokerage_name:'Imobiliária',builder_name:'Construtora',default_commission_rate:'Comissão padrão (%)'};$('#catalogList').innerHTML='<table><thead><tr>'+cols.map(c=>'<th>'+labels[c]+'</th>').join('')+'<th>Status</th><th>Ações</th></tr></thead><tbody>'+catalogRows.map(r=>'<tr>'+cols.map(c=>'<td>'+esc(r[c]??'—')+'</td>').join('')+'<td>'+(r.active?'Ativo':'Inativo')+'</td><td><button type="button" class="secondary" onclick="editCatalog('+r.id+')">Editar</button> <button type="button" class="secondary" onclick="toggleCatalog('+r.id+','+(!r.active)+')">'+(r.active?'Desativar':'Ativar')+'</button></td></tr>').join('')+'</tbody></table>'}catch(e){$('#catalogMessage').textContent=e.message}}
+function editCatalog(id){const r=catalogRows.find(x=>Number(x.id)===Number(id));if(!r)return;$('#catalogForm').dataset.id=id;renderCatalogFields(r);$('#catalogForm').classList.remove('hidden');$('#addCatalogButton').classList.add('hidden');$('#catalogForm').scrollIntoView({behavior:'smooth',block:'nearest'})}
+
+async function toggleCatalog(id,active){if(!confirm((active?'Ativar':'Desativar')+' este cadastro?'))return;try{await api('catalog.toggle',{type:$('#catalogType').value,id,active});await loadCatalog();await loadLookups()}catch(e){alert(e.message)}}
+async function loadAudit(){try{const rows=await api('audit.list');$('#auditList').innerHTML='<table><thead><tr><th>Data/hora</th><th>Administrador</th><th>Ação</th><th>Registro</th><th>Detalhes</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+new Date(r.created_at).toLocaleString('pt-BR')+'</td><td>'+esc(r.administrator_name||'—')+'</td><td>'+esc(r.action)+'</td><td>'+esc(r.entity_type)+' #'+esc(r.entity_id??'—')+'</td><td>'+esc(JSON.stringify(r.details))+'</td></tr>').join('')+'</tbody></table>'}catch(e){$('#auditList').textContent=e.message}}
+
+async function loadAdmins(){const a=await api('admins.list');$('#adminList').innerHTML='<div class="table-wrap"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Situação</th><th>Ações</th></tr></thead><tbody>'+a.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.email)+'</td><td>'+(x.active?'Ativo':'Inativo')+'</td><td><button class="secondary" onclick="toggleAdmin('+x.id+','+(!x.active)+')">'+(x.active?'Desativar':'Reativar')+'</button><details><summary>Alterar senha</summary><form class="password-form" onsubmit="changeAdminPassword(event,'+x.id+')" style="min-width:250px;padding:10px 0"><div class="field"><label>Nova senha (8 a 128 caracteres, 1 número e 1 caractere especial)</label><input name="password" type="password" minlength="8" maxlength="128" pattern="(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,128}" title="Use pelo menos 8 caracteres, incluindo 1 número e 1 caractere especial." autocomplete="new-password" required></div><div class="field" style="margin-top:8px"><label>Confirmar nova senha</label><input name="confirmPassword" type="password" minlength="8" maxlength="128" pattern="(?=.*[0-9])(?=.*[^A-Za-z0-9]).{8,128}" title="Use pelo menos 8 caracteres, incluindo 1 número e 1 caractere especial." autocomplete="new-password" required></div><div class="form-actions"><button type="submit">Salvar nova senha</button></div><p class="muted password-message"></p></form></details></td></tr>').join('')+'</tbody></table></div>'}
+async function changeAdminPassword(event,id){event.preventDefault();const form=event.currentTarget;const data=Object.fromEntries(new FormData(form));const message=form.querySelector('.password-message');message.textContent='';if(data.password!==data.confirmPassword){message.textContent='As senhas não coincidem.';return}if(data.password.length<8||data.password.length>128||!/[0-9]/.test(data.password)||! /[^A-Za-z0-9]/.test(data.password)){message.textContent='Use pelo menos 8 caracteres, incluindo 1 número e 1 caractere especial.';return}if(!confirm('Confirmar a alteração da senha deste administrador?'))return;try{await api('admins.password',{adminId:id,password:data.password});form.reset();message.textContent='Senha alterada com sucesso.'}catch(error){message.textContent=error.message}}
+
+async function toggleAdmin(id,active){try{await api('admins.toggle',{adminId:id,active});loadAdmins()}catch(e){alert(e.message)}}
+
+/* =========================================================
+   Inicialização e eventos
+   Os elementos são resolvidos após o DOM estar pronto.
+   Um componente ausente não deve interromper os demais.
+   ========================================================= */
+function bindEvent(selector, eventName, handler) {
+  const element = $(selector);
+  if (!element) {
+    console.warn('[Kerber Financeiro] Elemento não encontrado; evento ignorado:', selector, eventName);
+    return false;
+  }
+  element.addEventListener(eventName, handler);
+  return true;
+}
+
+function initializeEventHandlers() {
+  bindEvent('#loginForm', 'submit', async e => {
+    e.preventDefault();
+    $('#loginError').textContent = '';
+    try {
+      const f = Object.fromEntries(new FormData(e.target));
+      const { error } = await supabaseClient.auth.signInWithPassword({ email: f.email, password: f.password });
+      if (error) throw error;
+      const s = await api('session');
+      $('#login').classList.add('hidden');
+      $('#app').classList.remove('hidden');
+      $('#userbar').classList.remove('hidden');
+      $('#adminName').textContent = s.administrator.name;
+      await loadLookups();
+      await loadSettings();
+      showMainMenu();
+    } catch (err) {
+      await supabaseClient.auth.signOut();
+      $('#loginError').textContent = err.message;
+    }
+  });
+  bindEvent('#brokerage', 'change', fillBrokers);
+  bindEvent('#builder', 'change', () => {
+    const option = $('#builder').selectedOptions[0];
+    const rate = option?.dataset.rate;
+    if (rate !== undefined && rate !== '') $('#saleForm').elements.commissionRate.value = rate;
+  });
+  bindEvent('#saleForm', 'submit', async e => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    const id = form.dataset.editId;
+    try {
+      if (id) {
+        await api('sales.update', { saleId: Number(id), sale: values });
+        cancelSaleEdit();
+        showTab('sales');
+      } else {
+        await api('sales.create', { sale: values });
+        form.reset();
+        await loadLookups();
+      }
+      $('#saleMessage').textContent = id ? 'Venda atualizada com sucesso.' : 'Venda cadastrada com sucesso.';
+    } catch (err) {
+      $('#saleMessage').textContent = err.message;
+    }
+  });
+  bindEvent('#financeSettings', 'submit', e => saveSettings(e, ['default_tax_rate','decimal_places','rounding_mode'], 'financeMessage'));
+  bindEvent('#invoiceSettings', 'submit', e => saveSettings(e, ['invoice_required_fields','invoice_followup_days','invoice_notifications','invoice_categories_notes'], 'invoiceMessage'));
+  bindEvent('#brandingSettings', 'submit', e => saveSettings(e, ['system_name','logo_url','brand_primary_color','brand_secondary_color','pdf_header','pdf_footer'], 'brandingMessage'));
+  bindEvent('#reportSettings', 'submit', e => saveSettings(e, ['pdf_fields','report_default_filters','report_brokerages','report_export_format','report_default_period'], 'reportMessage'));
+  bindEvent('#securitySettings', 'submit', e => saveSettings(e, ['session_timeout_minutes'], 'securityMessage'));
+  bindEvent('#catalogForm', 'submit', async e => {
+    e.preventDefault();
+    const item = Object.fromEntries(new FormData(e.currentTarget));
+    if (e.currentTarget.dataset.id) item.id = Number(e.currentTarget.dataset.id);
+    if (item.brokerage_id) item.brokerage_id = Number(item.brokerage_id);
+    if (item.builder_id) item.builder_id = Number(item.builder_id);
+    if (item.default_commission_rate === '') item.default_commission_rate = null;
+    try {
+      await api('catalog.save', { type: $('#catalogType').value, item });
+      $('#catalogMessage').textContent = 'Cadastro salvo.';
+      resetCatalogForm();
+      await loadCatalog();
+      await loadLookups();
+    } catch (err) {
+      $('#catalogMessage').textContent = err.message;
+    }
+  });
+  bindEvent('#adminForm', 'submit', async e => {
+    e.preventDefault();
+    try {
+      await api('admins.create', Object.fromEntries(new FormData(e.target)));
+      e.target.reset();
+      await loadAdmins();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+}
+
+async function initializeApp() {
+  initializeEventHandlers();
+  await boot();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initializeApp, { once: true });
+} else {
+  initializeApp();
+}
+
