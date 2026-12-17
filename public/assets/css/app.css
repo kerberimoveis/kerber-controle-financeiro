@@ -379,3 +379,16 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
 .app-loading-card button{margin-top:16px}
 @keyframes kerber-loading-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.app-loading-spinner{animation:none;border-top-color:var(--gold)}.app-loading-track span{transition:none}}
+
+
+/* Filtros de vendas: quatro controles na mesma linha em telas amplas. */
+#tab-sales .sales-filter-controls{
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  max-width:1100px;
+}
+@media(max-width:700px){
+  #tab-sales .sales-filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:480px){
+  #tab-sales .sales-filter-controls{grid-template-columns:minmax(0,1fr)}
+}
