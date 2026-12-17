@@ -33,7 +33,7 @@ function invoiceCard(s,slot){
  const disabled=inv.paid?'disabled':'', date=inv.date?String(inv.date).slice(0,10):'', gross=inv.gross??'', tax=inv.taxRate??'', net=inv.net==null?'—':money(inv.net);
  const statusOrder=['aguardando_pedido','aguardando_emissao','aguardando_pagamento'];
  const currentIndex=statusOrder.indexOf(inv.status);
- const statusOptions=Object.entries(invoiceStatusLabels).filter(([k])=>statusOrder.indexOf(k)>=currentIndex&&statusOrder.indexOf(k)<=Math.min(currentIndex+1,2));
+ const statusOptions=inv.paid?[[inv.status,invoiceStatusLabels[inv.status]]]:Object.entries(invoiceStatusLabels).filter(([k])=>statusOrder.indexOf(k)>=currentIndex&&statusOrder.indexOf(k)<=Math.min(currentIndex+1,2));
  let payouts='';
  if(inv.paid){
   payouts='<div class="invoice-payouts"><h4>Confirmação dos repasses</h4><div class="form-actions">'+
