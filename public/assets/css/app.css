@@ -312,3 +312,40 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
     padding:0 10px 12px!important;
   }
 }
+
+
+/* Notas emitidas: cartões recolhíveis com espaçamento claro após o painel de controle. */
+#invoiceControlList.invoice-issued-list{
+  margin-top:26px!important;
+  row-gap:16px!important;
+  column-gap:14px!important;
+  align-items:start!important;
+}
+#invoiceControlList.invoice-issued-list>.invoice-issued-row{
+  display:block!important;
+  padding:0!important;
+  margin:0!important;
+  min-width:0!important;
+  overflow:hidden!important;
+}
+#invoiceControlList .invoice-issued-row>.invoice-sale-summary{
+  display:block!important;
+  padding:16px 18px!important;
+}
+#invoiceControlList .invoice-issued-row[open] .invoice-sale-chevron{
+  transform:rotate(180deg);
+}
+#invoiceControlList .invoice-issued-content{
+  padding:0 16px 16px!important;
+  min-width:0!important;
+}
+#invoiceControlList .invoice-issued-content>.invoice-card{
+  width:100%!important;
+  max-width:none!important;
+  box-sizing:border-box!important;
+  margin:0!important;
+}
+@media(max-width:600px){
+  #invoiceControlList .invoice-issued-row>.invoice-sale-summary{padding:13px!important}
+  #invoiceControlList .invoice-issued-content{padding:0 10px 10px!important}
+}
