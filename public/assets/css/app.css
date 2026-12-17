@@ -284,3 +284,31 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+
+/* Garantir Nota 1 e Nota 2 lado a lado em qualquer largura de tela. */
+#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:12px!important;
+  align-items:start!important;
+  width:100%!important;
+  min-width:0!important;
+}
+#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell{
+  grid-column:auto!important;
+  min-width:0!important;
+  width:100%!important;
+}
+#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell > .invoice-card{
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+}
+@media(max-width:760px){
+  #invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:8px!important;
+    padding:0 10px 12px!important;
+  }
+}
