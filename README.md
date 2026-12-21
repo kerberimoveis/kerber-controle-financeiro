@@ -63,3 +63,7 @@ npm test
 ```
 
 O backend de produção é executado pelo Supabase Edge Runtime (Deno).
+
+## Regra de experiência do usuário: ações demoradas
+
+Toda ação assíncrona que possa demorar deve apresentar feedback visual imediato de processamento, confirmação de sucesso ou mensagem de erro amigável. Enquanto estiver em andamento, desabilitar o botão de envio e impedir solicitações duplicadas; restaurar o controle ao finalizar, inclusive em caso de falha. Não exibir mensagens técnicas ao usuário. Aplicar esta regra também às novas funcionalidades.
