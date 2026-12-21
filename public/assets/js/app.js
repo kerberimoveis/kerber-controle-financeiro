@@ -92,8 +92,47 @@ function invoiceCard(s,slot){
 }
 function toggleInvoiceFields(select){const form=select?.closest('form');const fields=form?.querySelector('.invoice-emission-fields');if(fields)fields.classList.toggle('hidden',select.value!=='aguardando_pagamento');}
 async function createInvoice(saleId,slot){try{await api('invoices.create',{saleId,slot});invoiceFocus={saleId};await Promise.all([loadInvoiceControl(),loadSales()])}catch(e){alert(e.message)}}
-async function saveInvoice(event,id){event.preventDefault();const f=Object.fromEntries(new FormData(event.target));try{await api('invoices.update',{invoiceId:id,invoice:f});await Promise.all([loadInvoiceControl(false),loadHome(false)]);await loadSales(false)}catch(e){alert(e.message)}}
-async function deleteInvoice(id,slot){if(!confirm('Excluir permanentemente a nota fiscal '+slot+'? Esta ação não poderá ser desfeita.'))return;try{const card=document.getElementById('invoice-card-'+id);const salePanel=card?.closest('.invoice-sale-accordion');const saleId=salePanel?Number(salePanel.id.replace('invoice-sale-','')):null;await api('invoices.delete',{invoiceId:id});if(saleId)invoiceFocus={saleId};await Promise.all([loadInvoiceControl(),loadSales(),loadHome()])}catch(e){alert(e.message)}}
+
+const invoicePending = new Set();
+function invoiceActionBusy(id,busy,label){
+ const card=document.getElementById('invoice-card-'+id)||document.getElementById('issued-invoice-'+id);
+ if(!card)return;
+ card.querySelectorAll('button').forEach(b=>{
+   if(busy){b.dataset.wasDisabled=String(b.disabled);b.disabled=true;}
+   else if(b.dataset.wasDisabled!==undefined){b.disabled=b.dataset.wasDisabled==='true';delete b.dataset.wasDisabled;}
+ });
+ let msg=card.querySelector('.invoice-action-feedback');
+ if(busy){if(!msg){msg=document.createElement('p');msg.className='invoice-action-feedback muted';msg.setAttribute('role','status');card.appendChild(msg)}msg.textContent=label;}
+ else if(msg)msg.remove();
+}
+async function refreshInvoiceViews(saleId){
+ // Uma única consulta atualiza o cache compartilhado; as telas seguintes reutilizam os dados.
+ await loadInvoiceControl(true);
+ await Promise.all([loadSales(false),loadHome(false)]);
+}
+async function saveInvoice(event,id){
+ event.preventDefault();if(invoicePending.has(id))return;
+ const f=Object.fromEntries(new FormData(event.target));
+ const saleId=sales.find(s=>(s.invoices||[]).some(i=>Number(i.id)===Number(id)))?.id;
+ invoicePending.add(id);invoiceActionBusy(id,true,'Salvando nota…');
+ try{
+   await api('invoices.update',{invoiceId:id,invoice:f});
+   if(saleId)invoiceFocus={saleId,invoiceId:id};
+   await refreshInvoiceViews(saleId);
+ }catch(e){alert(e.message)}
+ finally{invoicePending.delete(id);invoiceActionBusy(id,false)}
+}
+async function deleteInvoice(id,slot){
+ if(invoicePending.has(id)||!confirm('Excluir permanentemente a nota fiscal '+slot+'? Esta ação não poderá ser desfeita.'))return;
+ const saleId=sales.find(s=>(s.invoices||[]).some(i=>Number(i.id)===Number(id)))?.id;
+ invoicePending.add(id);invoiceActionBusy(id,true,'Excluindo nota…');
+ try{
+   await api('invoices.delete',{invoiceId:id});
+   if(saleId)invoiceFocus={saleId};
+   await refreshInvoiceViews(saleId);
+ }catch(e){alert(e.message)}
+ finally{invoicePending.delete(id);invoiceActionBusy(id,false)}
+}
 async function markInvoicePaid(event,id){event.preventDefault();const input=event.target.elements.receivedAt;const f=Object.fromEntries(new FormData(event.target));if(!f.receivedAt){const now=new Date();f.receivedAt=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');input.value=f.receivedAt}if(!confirm('Confirmar que esta nota foi recebida e marcar como paga?'))return;try{await api('invoices.markPaid',{invoiceId:id,receivedAt:f.receivedAt});await loadInvoiceControl(false);await loadSales(false);await loadHome(false)}catch(e){alert(e.message)}}
 async function markInvoicePayout(id,recipient){const labels={broker:'corretor',agency:'agenciador',manager:'gerente',director:'diretor'};if(!confirm('Confirmar que o repasse ao '+labels[recipient]+' foi realizado?'))return;try{await api('invoices.markPayout',{invoiceId:id,recipient});await loadSales();await loadInvoiceControl();await loadHome()}catch(e){alert(e.message)}}
 async function setCefSigned(id,checked){try{await api('sales.setCefSigned',{saleId:id,cefSigned:checked});await loadSales(false)}catch(e){alert(e.message);await loadSales()}}
