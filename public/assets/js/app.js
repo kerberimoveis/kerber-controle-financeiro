@@ -90,7 +90,16 @@ function invoiceCard(s,slot){
  (!inv.paid&&inv.status==='aguardando_pagamento'&&inv.date&&inv.number&&inv.gross!=null&&inv.taxRate!=null?'<form class="form-actions" onsubmit="markInvoicePaid(event,'+inv.id+')"><div class="field"><label>Data de recebimento</label><input name="receivedAt" type="date"></div><button type="submit" class="confirm-payment-button">Confirmar pagamento da construtora</button></form>':'')+
  payouts+'</div>';
 }
-function toggleInvoiceFields(select){const form=select?.closest('form');const fields=form?.querySelector('.invoice-emission-fields');if(fields)fields.classList.toggle('hidden',select.value!=='aguardando_pagamento');}
+function showInvoiceStatusFeedback(message){
+ let toast=document.getElementById('invoice-status-feedback');
+ if(!toast){toast=document.createElement('div');toast.id='invoice-status-feedback';toast.className='invoice-status-feedback';toast.setAttribute('role','status');document.body.appendChild(toast);}
+ toast.textContent=message;toast.classList.add('visible');
+ clearTimeout(showInvoiceStatusFeedback.timer);
+ showInvoiceStatusFeedback.timer=setTimeout(()=>toast.classList.remove('visible'),3500);
+}
+function toggleInvoiceFields(select){const form=select?.closest('form');const fields=form?.querySelector('.invoice-emission-fields');if(fields)fields.classList.toggle('hidden',select.value!=='aguardando_pagamento');
+ if(select){select.dataset.statusChanged='true';showInvoiceStatusFeedback('Status selecionado: '+(invoiceStatusLabels[select.value]||select.value)+'. Salve a nota para confirmar.');}
+}
 async function createInvoice(saleId,slot){try{await api('invoices.create',{saleId,slot});invoiceFocus={saleId};await Promise.all([loadInvoiceControl(),loadSales()])}catch(e){alert(e.message)}}
 
 const invoicePending = new Set();
@@ -113,10 +122,12 @@ async function refreshInvoiceViews(saleId){
 async function saveInvoice(event,id){
  event.preventDefault();if(invoicePending.has(id))return;
  const f=Object.fromEntries(new FormData(event.target));
+ const statusChanged=event.target.elements.status?.dataset.statusChanged==='true';
  const saleId=sales.find(s=>(s.invoices||[]).some(i=>Number(i.id)===Number(id)))?.id;
  invoicePending.add(id);invoiceActionBusy(id,true,'Salvando nota…');
  try{
    await api('invoices.update',{invoiceId:id,invoice:f});
+   if(statusChanged)showInvoiceStatusFeedback('Status da nota alterado com sucesso: '+(invoiceStatusLabels[f.status]||f.status)+'.');
    if(saleId)invoiceFocus={saleId,invoiceId:id};
    await refreshInvoiceViews(saleId);
  }catch(e){alert(e.message)}
