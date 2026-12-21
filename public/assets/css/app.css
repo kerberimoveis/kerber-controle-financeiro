@@ -617,3 +617,27 @@ main { width:100%; max-width:none!important; }
 @media(max-width:600px) {
   #invoiceControlList .invoice-sale-accordion > .invoice-pair { padding:12px 10px!important; gap:12px!important; }
 }
+
+/* Notas por venda: duas colunas externas; uma coluna interna por nota. */
+#invoiceControlList:not(.invoice-issued-list) .invoice-sale-accordion > .invoice-pair {
+  display:grid!important;
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  grid-template-rows:auto!important;
+  grid-auto-flow:row!important;
+  align-items:start!important;
+  gap:20px!important;
+  width:100%!important; min-width:720px!important; max-width:none!important;
+  padding:18px 16px 16px!important; box-sizing:border-box!important;
+}
+#invoiceControlList:not(.invoice-issued-list) .invoice-pair > .invoice-pair-slot {
+  display:block!important; width:100%!important; min-width:0!important;
+  grid-row:1!important; margin:0!important; max-width:none!important;
+}
+#invoiceControlList:not(.invoice-issued-list) .invoice-pair > [data-invoice-slot="1"] {grid-column:1!important}
+#invoiceControlList:not(.invoice-issued-list) .invoice-pair > [data-invoice-slot="2"] {grid-column:2!important}
+#invoiceControlList:not(.invoice-issued-list) .invoice-pair > .invoice-pair-slot:empty {display:none!important}
+#invoiceControlList .invoice-pair .invoice-card .grid {
+  display:grid!important; grid-template-columns:minmax(0,1fr)!important;
+  grid-auto-flow:row!important; gap:12px!important;
+}
+#invoiceControlList .invoice-pair .invoice-card .form-actions {display:flex;flex-wrap:wrap;align-items:center}
