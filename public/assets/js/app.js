@@ -1,3 +1,27 @@
+
+/* Formatação dos valores do cadastro de venda; a API recebe números sem máscara. */
+function parseSaleNumber(value) {
+  const s = String(value ?? '').replace(/R\$|%|\s/g, '');
+  if (!s) return NaN;
+  return Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s);
+}
+function formatSaleField(input) {
+  const n = parseSaleNumber(input.value);
+  if (!Number.isFinite(n)) return;
+  input.value = input.dataset.saleFormat === 'brl'
+    ? n.toLocaleString('pt-BR', {style:'currency', currency:'BRL'})
+    : n.toLocaleString('pt-BR', {maximumFractionDigits:4}) + '%';
+}
+function setupSaleNumberFields() {
+  document.querySelectorAll('#saleForm [data-sale-format]').forEach(input => {
+    input.addEventListener('focus', () => {
+      const n = parseSaleNumber(input.value);
+      if (Number.isFinite(n)) input.value = String(n).replace('.', ',');
+    });
+    input.addEventListener('blur', () => formatSaleField(input));
+    input.addEventListener('input', () => input.setCustomValidity(''));
+  });
+}
 const $=s=>document.querySelector(s);let lookups={brokerages:[],brokers:[],builders:[]},sales=[];
 let settingsCache={},catalogRows=[];
 let lookupsLoaded=false,settingsLoaded=false,salesLoaded=false,homeData=null;
@@ -29,7 +53,7 @@ function chooseAgencyBroker(id){$('#agencyBroker').value=id==null?'':String(id);
 function editSale(id){const s=sales.find(x=>Number(x.id)===Number(id));if(!s)return;if(saleEditMode){saleEditMode=false;$('#toggleSaleEdit').textContent='Editar';$('#salesTable').classList.remove('editing-sales')}const f=$('#saleForm');f.dataset.editId=String(s.id);
 f.elements.signatureDate.value=String(s.signature_date).slice(0,10);f.elements.brokerageId.value=String(s.brokerage_id);fillBrokers();f.elements.brokerId.value=s.broker_id?String(s.broker_id):'';f.elements.agencyBrokerId.value=s.agency_broker_id?String(s.agency_broker_id):'';renderAgencyPicker();
 f.elements.clientName.value=s.client_name||'';f.elements.builderId.value=s.builder_id?String(s.builder_id):'';f.elements.development.value=s.development||'';
-f.elements.gvv.value=s.gvv??'';f.elements.commissionRate.value=s.commission_rate??'';f.elements.grossCommissionOverride.value=s.gross_commission_override??'';f.elements.expectedTaxRate.value=s.expected_tax_rate??0;
+f.elements.gvv.value=s.gvv??'';f.elements.commissionRate.value=s.commission_rate??'';formatSaleField(f.elements.gvv);formatSaleField(f.elements.commissionRate);f.elements.grossCommissionOverride.value=s.gross_commission_override??'';f.elements.expectedTaxRate.value=s.expected_tax_rate??0;
 $('#saleFormTitle').textContent='Editar venda';$('#saleSubmitButton').textContent='Salvar alterações';$('#cancelSaleEdit').classList.remove('hidden');$('#saleMessage').textContent='Editando venda #'+s.id;showTab('new')}
 function cancelSaleEdit(){const f=$('#saleForm');f.reset();delete f.dataset.editId;$('#saleFormTitle').textContent='Cadastro de venda';$('#saleSubmitButton').textContent='Salvar venda';$('#cancelSaleEdit').classList.add('hidden');$('#saleMessage').textContent='';saleEditMode=false;$('#toggleSaleEdit').textContent='Editar';$('#salesTable').classList.remove('editing-sales');showTab('sales')}
 
@@ -285,12 +309,22 @@ function initializeEventHandlers() {
   bindEvent('#builder', 'change', () => {
     const option = $('#builder').selectedOptions[0];
     const rate = option?.dataset.rate;
-    if (rate !== undefined && rate !== '') $('#saleForm').elements.commissionRate.value = rate;
+    if (rate !== undefined && rate !== '') { const field = $('#saleForm').elements.commissionRate; field.value = rate; formatSaleField(field); }
   });
   bindEvent('#saleForm', 'submit', async e => {
     e.preventDefault();
     const form = e.currentTarget;
     const values = Object.fromEntries(new FormData(form));
+    for (const name of ['gvv','commissionRate']) {
+      const field = form.elements[name];
+      const n = parseSaleNumber(field.value);
+      if (!Number.isFinite(n) || n < 0 || (name === 'commissionRate' && n > 100)) {
+        field.setCustomValidity('Informe um valor válido' + (name === 'commissionRate' ? ' entre 0 e 100%.' : ' em reais.'));
+        field.reportValidity();
+        return;
+      }
+      values[name] = n;
+    }
     const today = localDateISO();
     const dateInput = form.elements.signatureDate;
     dateInput.max = today;
@@ -387,3 +421,5 @@ document.addEventListener('click', function(event) {
     if (!filter.contains(event.target)) filter.open = false;
   });
 });
+
+setupSaleNumberFields();
