@@ -580,3 +580,7 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
   #tab-home .home-filter-controls{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;max-width:none!important;gap:14px;align-items:end;}
   #tab-home .home-filter-controls>.field{min-width:0;}
 }
+
+/* Fundo opaco da pesquisa nos filtros */
+.filter-search,.brokerage-search{background:#000!important;color:#fff!important;opacity:1!important;box-shadow:0 4px 0 #000!important;position:relative;z-index:2;}
+.filter-search{position:sticky!important;top:0;}
