@@ -574,3 +574,9 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
 .filter-search{width:100%;margin-bottom:6px;position:sticky;top:0;z-index:1}
 .brokerage-search{width:190px;max-width:100%;margin-right:8px}
 .multi-filter-options label[hidden],.brokerage-filters button[hidden]{display:none!important}
+
+/* Visão geral: filtros na mesma linha em telas amplas */
+@media(min-width:761px){
+  #tab-home .home-filter-controls{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;max-width:none!important;gap:14px;align-items:end;}
+  #tab-home .home-filter-controls>.field{min-width:0;}
+}
