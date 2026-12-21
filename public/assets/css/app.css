@@ -1,4 +1,5 @@
-:root{color-scheme:dark;--bg:#101010;--panel:#191919;--line:#333;--gold:#c9a34a;--muted:#aaa;--white:#f5f2ea;--green:#74bd8b}
+:root{color-scheme:dark}
+
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font:15px Inter,system-ui,Arial}button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:8px;padding:11px 16px;background:var(--gold);color:#17130a;font-weight:700}button.secondary{background:#292929;color:var(--white);border:1px solid var(--line)}button:disabled{opacity:.5;cursor:not-allowed}
 header{height:72px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 28px;background:#141414;position:sticky;top:0;z-index:2}header strong{letter-spacing:2px;color:var(--gold)}main{max-width:none;margin:0;padding:0 24px 28px}.muted{color:var(--muted)}.gold{color:var(--gold)}.hidden{display:none!important}
 .login{max-width:420px;margin:10vh auto;background:var(--panel);padding:32px;border:1px solid var(--line);border-radius:16px}.login h1{color:var(--gold);font-size:22px}
@@ -435,3 +436,21 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
 .invoice-card .field,.invoice-card .grid{min-width:0}
 .invoice-card .form-actions{display:flex;flex-wrap:wrap;gap:8px}
 .invoice-card .form-actions button{white-space:normal;overflow-wrap:anywhere}
+
+/* Componentes compartilhados: formulários e navegação */
+.field{min-width:0}
+.field input,.field select,.settings-section textarea{box-sizing:border-box;min-width:0;max-width:100%}
+.settings-section .settings-menu-item:focus-visible,.side-nav button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.settings-menu-item{transition:background .16s ease}
+.settings-menu-item:hover{padding-left:18px}
+.catalog-toolbar,.form-actions{flex-wrap:wrap}
+.catalog-toolbar button,.form-actions button{max-width:100%;white-space:normal}
+#tab-home .sales-filter-controls,#tab-sales .sales-filter-controls,#tab-invoices .invoice-filter-controls{align-items:end}
+#tab-home .sales-filter-controls .field,#tab-sales .sales-filter-controls .field,#tab-invoices .invoice-filter-controls .field{min-width:0}
+@media(max-width:760px){
+  .settings-menu-item{padding:14px 12px;gap:10px}
+  .settings-menu-item:hover{padding-left:12px}
+  .settings-menu-copy{min-width:0;overflow-wrap:anywhere}
+  .multi-filter-options{min-width:100%}
+  .filter-search-header{background:#000}
+}
