@@ -45,29 +45,11 @@ html{min-width:320px;scroll-behavior:smooth}body{overflow-x:hidden}img,svg,video
 
 .confirm-payment-button{background:#238636!important;border-color:#2ea043!important;color:#fff!important}.confirm-payment-button:hover{background:#2ea043!important;border-color:#3fb950!important;color:#fff!important}
 
-/* Força duas colunas para as notas de cada venda, em qualquer largura/status. */
-#invoiceControlList .invoice-sale-accordion > .invoice-list{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important;width:100%;}
-#invoiceControlList .invoice-sale-accordion > .invoice-list > .invoice-card{display:block!important;width:auto!important;min-width:0!important;max-width:none!important;grid-column:auto!important;}
-
-
-/* Layout definitivo: as duas posições de nota permanecem na mesma linha. */
-#invoiceControlList .invoice-sale-accordion > .invoice-list{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:stretch!important;gap:12px!important;width:100%!important;min-width:0!important;}
-#invoiceControlList .invoice-sale-accordion > .invoice-list > .invoice-card{display:block!important;flex:1 1 0!important;width:50%!important;min-width:0!important;max-width:50%!important;grid-column:auto!important;box-sizing:border-box!important;}
-#invoiceControlList .invoice-sale-accordion > .invoice-list > .invoice-card *{min-width:0;overflow-wrap:anywhere;}
-
-
 /* Lista cronológica individual de notas emitidas. */
 .invoice-issued-row{padding:0;overflow:hidden}
 .invoice-issued-row>.invoice-sale-summary{display:block}
 .invoice-issued-content{padding:0 16px 16px}
 .invoice-issued-content>.invoice-card{width:100%;max-width:none;box-sizing:border-box}
-
-
-/* Notas emitidas: cada nota é um cartão independente, em duas colunas. */
-#invoiceControlList.invoice-issued-list{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important;align-items:start!important;}
-#invoiceControlList.invoice-issued-list>.invoice-card{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;grid-column:auto!important;}
-#invoiceControlList.invoice-issued-list>.invoice-card form{min-width:0}
-@media(max-width:520px){#invoiceControlList.invoice-issued-list{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}#invoiceControlList.invoice-issued-list>.invoice-card{padding:9px!important}}
 
 
 /* Estrutura isolada: cada posição de nota é uma célula irmã, nunca filha do outro cartão. */
@@ -283,34 +265,6 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
 .delete-modal-card{border-color:#754040}
 @media(prefers-reduced-motion:reduce){
   *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
-}
-
-
-/* Garantir Nota 1 e Nota 2 lado a lado em qualquer largura de tela. */
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{
-  display:grid!important;
-  grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  gap:12px!important;
-  align-items:start!important;
-  width:100%!important;
-  min-width:0!important;
-}
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell{
-  grid-column:auto!important;
-  min-width:0!important;
-  width:100%!important;
-}
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell > .invoice-card{
-  width:100%!important;
-  min-width:0!important;
-  max-width:100%!important;
-}
-@media(max-width:760px){
-  #invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{
-    grid-template-columns:repeat(2,minmax(0,1fr))!important;
-    gap:8px!important;
-    padding:0 10px 12px!important;
-  }
 }
 
 
@@ -570,3 +524,19 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
   #tab-home .home-filter-controls{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;max-width:none!important;gap:14px;align-items:end}
   #tab-home .home-filter-controls>.field{min-width:0}
 }
+
+/* Layout final de notas: cartões irmãos, sem sobreposição */
+#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;width:100%;padding:0 16px 16px}
+#invoiceControlList .invoice-slot-cell{min-width:0}
+#invoiceControlList .invoice-slot-cell > .invoice-card{width:100%;min-width:0;max-width:100%;margin:0;box-sizing:border-box}
+#invoiceControlList.invoice-issued-list{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+#invoiceControlList.invoice-issued-list > .invoice-issued-row{width:100%;min-width:0;grid-column:1/-1}
+@media(max-width:760px){#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{gap:10px;padding:0 10px 12px}}
+@media(max-width:520px){#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{grid-template-columns:minmax(0,1fr)}}
+/* Controles compartilhados */
+.sales-filter-controls .field,.invoice-filter-controls .field{min-width:0;gap:6px}
+.sales-filter-controls label,.invoice-filter-controls label{font-size:12px;color:var(--muted)}
+.sales-filter-controls input,.sales-filter-controls select,.invoice-filter-controls input,.invoice-filter-controls select{min-width:0;box-sizing:border-box}
+.invoice-card .field,.invoice-card .grid{min-width:0}
+.invoice-card .form-actions{display:flex;flex-wrap:wrap;gap:8px}
+.invoice-card .form-actions button{white-space:normal;overflow-wrap:anywhere}
