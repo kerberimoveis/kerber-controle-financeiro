@@ -596,3 +596,24 @@ main { width:100%; max-width:none!important; }
   grid-template-columns:repeat(2,minmax(360px,1fr))!important;
   width:100%; max-width:none!important; overflow-x:auto!important;
 }
+
+/* Layout exclusivo do par de notas por venda. Não reutiliza a grade antiga. */
+#invoiceControlList .invoice-sale-accordion > .invoice-pair {
+  display:flex!important; flex-flow:row nowrap!important;
+  align-items:flex-start!important; gap:20px!important;
+  width:100%!important; min-width:0!important; max-width:none!important;
+  padding:18px 16px 16px!important; box-sizing:border-box!important;
+  overflow-x:auto;
+}
+#invoiceControlList .invoice-pair > .invoice-pair-slot {
+  display:block!important; flex:1 0 360px!important; width:0!important;
+  min-width:360px!important; max-width:none!important; margin:0!important;
+}
+#invoiceControlList .invoice-pair > .invoice-pair-slot:empty { display:none!important; }
+#invoiceControlList .invoice-pair-slot > .invoice-card {
+  display:block!important; width:100%!important; min-width:0!important;
+  max-width:none!important; margin:0!important; box-sizing:border-box!important;
+}
+@media(max-width:600px) {
+  #invoiceControlList .invoice-sale-accordion > .invoice-pair { padding:12px 10px!important; gap:12px!important; }
+}
