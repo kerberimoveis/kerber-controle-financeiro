@@ -376,3 +376,10 @@ function renderHomeBrokerageFilters(){multiRender('home')}
 function renderHomeBuilderAndBrokerFilters(){}
 
 function normalizeFilterSearch(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim()}
+
+// Fecha os filtros ao clicar fora, preservando as opções selecionadas.
+document.addEventListener('click', function(event) {
+  document.querySelectorAll('.multi-filter[open]').forEach(function(filter) {
+    if (!filter.contains(event.target)) filter.open = false;
+  });
+});
