@@ -473,3 +473,9 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
     display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px;
   }
 }
+
+/* Filtro por status no controle de notas */
+.invoice-status-filter { cursor:pointer; text-align:left; color:inherit; font:inherit; }
+.invoice-status-filter:hover, .invoice-status-filter.active { border-color:#c9a34a; box-shadow:0 0 0 1px #c9a34a; }
+.invoice-status-filter.active small { color:#c9a34a; }
+.invoice-slot-cell:empty { display:none; }
