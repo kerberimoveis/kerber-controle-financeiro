@@ -548,3 +548,6 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
     gap:12px!important;
   }
 }
+
+/* Feedback de operações demoradas: falhas devem ser distintas de confirmações. */
+.invoice-status-feedback.error { background:#7f1d1d; border-color:#f87171; color:#fff; }
