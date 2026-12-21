@@ -118,10 +118,10 @@ function invoiceCard(s,slot){
  (!inv.paid&&inv.status==='aguardando_pagamento'&&inv.date&&inv.number&&inv.gross!=null&&inv.taxRate!=null?'<form class="form-actions" onsubmit="markInvoicePaid(event,'+inv.id+')"><div class="field"><label>Data de recebimento</label><input name="receivedAt" type="date"></div><button type="submit" class="confirm-payment-button">Confirmar pagamento da construtora</button></form>':'')+
  payouts+'</div>';
 }
-function showInvoiceStatusFeedback(message){
+function showInvoiceStatusFeedback(message, isError=false){
  let toast=document.getElementById('invoice-status-feedback');
  if(!toast){toast=document.createElement('div');toast.id='invoice-status-feedback';toast.className='invoice-status-feedback';toast.setAttribute('role','status');document.body.appendChild(toast);}
- toast.textContent=message;toast.classList.add('visible');
+ toast.textContent=message;toast.classList.toggle('error',isError);toast.classList.add('visible');
  clearTimeout(showInvoiceStatusFeedback.timer);
  showInvoiceStatusFeedback.timer=setTimeout(()=>toast.classList.remove('visible'),3500);
 }
@@ -437,6 +437,14 @@ function initializeEventHandlers() {
       return;
     }
     const id = form.dataset.editId;
+    if (form.dataset.saving === 'true') return;
+    const submitButton = $('#saleSubmitButton');
+    const originalLabel = submitButton.textContent;
+    form.dataset.saving = 'true';
+    submitButton.disabled = true;
+    submitButton.textContent = id ? 'Salvando alterações…' : 'Salvando venda…';
+    $('#saleMessage').textContent = '';
+    showInvoiceStatusFeedback(id ? 'Salvando alterações da venda…' : 'Salvando venda…');
     try {
       if (id) {
         await api('sales.update', { saleId: Number(id), sale: values });
@@ -448,9 +456,15 @@ function initializeEventHandlers() {
         await loadLookups();
       }
       $('#saleMessage').textContent = id ? 'Venda atualizada com sucesso.' : 'Venda cadastrada com sucesso.';
+      showInvoiceStatusFeedback(id ? 'Venda atualizada com sucesso.' : 'Venda cadastrada com sucesso.');
       if (!id) showTab('sales');
     } catch (err) {
       $('#saleMessage').textContent = err.message;
+      showInvoiceStatusFeedback('Não foi possível salvar a venda. Verifique os dados e tente novamente.', true);
+    } finally {
+      delete form.dataset.saving;
+      submitButton.disabled = false;
+      submitButton.textContent = originalLabel;
     }
   });
   bindEvent('#financeSettings', 'submit', e => saveSettings(e, ['default_tax_rate','decimal_places','rounding_mode'], 'financeMessage'));
