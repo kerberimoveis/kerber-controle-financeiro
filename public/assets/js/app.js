@@ -115,7 +115,27 @@ function showInvoiceStatusFeedback(message){
 function toggleInvoiceFields(select){const form=select?.closest('form');const fields=form?.querySelector('.invoice-emission-fields');if(fields)fields.classList.toggle('hidden',select.value!=='aguardando_pagamento');
  if(select){select.dataset.statusChanged='true';showInvoiceStatusFeedback('Status selecionado: '+(invoiceStatusLabels[select.value]||select.value)+'. Salve a nota para confirmar.');}
 }
-async function createInvoice(saleId,slot){try{await api('invoices.create',{saleId,slot});invoiceFocus={saleId};await Promise.all([loadInvoiceControl(),loadSales()])}catch(e){alert(e.message)}}
+const invoiceCreating = new Set();
+async function createInvoice(saleId,slot){
+ const key=saleId+':'+slot;
+ if(invoiceCreating.has(key))return;
+ invoiceCreating.add(key);
+ const button=document.activeElement;
+ if(button instanceof HTMLButtonElement)button.disabled=true;
+ showInvoiceStatusFeedback('Adicionando nota '+slot+'...');
+ try{
+  await api('invoices.create',{saleId,slot});
+  invoiceFocus={saleId};
+  showInvoiceStatusFeedback('Nota '+slot+' adicionada com sucesso.');
+  await Promise.all([loadInvoiceControl(),loadSales()]);
+ }catch(e){
+  showInvoiceStatusFeedback('Não foi possível adicionar a nota '+slot+'.');
+  alert(e.message);
+ }finally{
+  invoiceCreating.delete(key);
+  if(button instanceof HTMLButtonElement)button.disabled=false;
+ }
+}
 
 const invoicePending = new Set();
 function invoiceActionBusy(id,busy,label){
