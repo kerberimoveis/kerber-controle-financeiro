@@ -14,6 +14,20 @@ function formatSaleField(input) {
 }
 function setupSaleNumberFields() {
   document.querySelectorAll('#saleForm [data-sale-format]').forEach(input => {
+    if (input.dataset.saleFormat === 'brl') {
+      // Keep the amount in cents while typing, including the decimal separator.
+      const currencyMask = () => {
+        const digits = input.value.replace(/\D/g, '');
+        if (!digits) { input.value = ''; return; }
+        const cents = Number(digits);
+        if (!Number.isSafeInteger(cents)) return;
+        input.value = (cents / 100).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+        input.setSelectionRange(input.value.length, input.value.length);
+      };
+      input.addEventListener('input', () => { input.setCustomValidity(''); currencyMask(); });
+      input.addEventListener('blur', () => formatSaleField(input));
+      return;
+    }
     input.addEventListener('focus', () => {
       const n = parseSaleNumber(input.value);
       if (Number.isFinite(n)) input.value = String(n).replace('.', ',');
@@ -22,6 +36,7 @@ function setupSaleNumberFields() {
     input.addEventListener('input', () => input.setCustomValidity(''));
   });
 }
+
 const $=s=>document.querySelector(s);let lookups={brokerages:[],brokers:[],builders:[]},sales=[];
 let settingsCache={},catalogRows=[];
 let lookupsLoaded=false,settingsLoaded=false,salesLoaded=false,homeData=null;
