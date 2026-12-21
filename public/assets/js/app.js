@@ -47,7 +47,20 @@ const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const money=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 function localDateISO(){const d=new Date();const y=d.getFullYear();const m=String(d.getMonth()+1).padStart(2,'0');const day=String(d.getDate()).padStart(2,'0');return y+'-'+m+'-'+day;}
 function applySignatureDateLimit(){const input=$('#saleForm')?.elements?.signatureDate;if(input)input.max=localDateISO();}const formatDate=v=>{if(!v)return '—';const p=String(v).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:'—'};
-async function api(action,payload={}){const {data,error}=await supabaseClient.functions.invoke('financeiro-api',{body:{action,...payload}});if(error)throw new Error(data?.error||error.message||'Falha na solicitação');if(data?.error)throw new Error(data.error);if((action.startsWith('sales.')&&!['sales.list','sales.recent'].includes(action))||action.startsWith('invoices.')){salesLoaded=false;homeData=null}if(action.startsWith('catalog.')&&!action.endsWith('.list')){const type=payload.type||$('#catalogType')?.value;if(type)catalogLoaded[type]=false}if(action.startsWith('admins.')&&!action.endsWith('.list'))adminCache.loaded=false;return data}
+async function api(action,payload={}){const {data,error}=await supabaseClient.functions.invoke('financeiro-api',{body:{action,...payload}});if(error){
+  const status=error.context?.status;
+  let detail=data?.error;
+  if(!detail&&error.context?.clone){
+    try{const body=await error.context.clone().json();detail=body?.error||body?.message;}catch(_){}
+  }
+  let message='Não foi possível concluir a operação. Aguarde alguns instantes e tente novamente.';
+  if(status===429)message='Muitas solicitações em pouco tempo. Aguarde alguns segundos antes de tentar novamente.';
+  else if(status===401||status===403)message='Sua sessão expirou ou você não tem permissão. Entre novamente e tente outra vez.';
+  else if(status===409)message='Esta informação já foi cadastrada ou foi alterada. Atualize a página antes de tentar novamente.';
+  else if(typeof detail==='string'&&detail.trim()&&!/edge function|non-2xx|postgres|sql|stack|exception|duplicate key|constraint|internal server|pgrst/i.test(detail))message=detail;
+  throw new Error(message);
+}
+if(data?.error)throw new Error(typeof data.error==='string'&&!/edge function|non-2xx|postgres|sql|stack|exception|duplicate key|constraint|internal server|pgrst/i.test(data.error)?data.error:'Não foi possível concluir a operação. Tente novamente em instantes.');if((action.startsWith('sales.')&&!['sales.list','sales.recent'].includes(action))||action.startsWith('invoices.')){salesLoaded=false;homeData=null}if(action.startsWith('catalog.')&&!action.endsWith('.list')){const type=payload.type||$('#catalogType')?.value;if(type)catalogLoaded[type]=false}if(action.startsWith('admins.')&&!action.endsWith('.list'))adminCache.loaded=false;return data}
 function showMainMenu(){showTab('home')}
 function showTab(t){document.querySelectorAll('[id^=tab-]').forEach(x=>x.classList.add('hidden'));$('#tab-'+t).classList.remove('hidden');const activeTab=t==='new'?'sales':t;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===activeTab));$('#backButton').classList.add('hidden');$('#pageTitle').textContent=({home:'Painel financeiro',sales:'Vendas',new:'Cadastro de venda',invoices:'Notas',payments:'Pagamentos',advances:'Adiantamentos',settings:'Configurações'})[t]||'Kerber Financeiro';$('#pageSubtitle').textContent=({home:'Visão consolidada das quatro imobiliárias',sales:'Consulte e gerencie as vendas cadastradas',new:'Informe os dados da nova venda',invoices:'Controle e acompanhamento das notas fiscais',payments:'Controle de pagamentos',advances:'Controle de adiantamentos',settings:''})[t]||'';if(t==='sales')loadSales(false);if(t==='invoices')loadInvoiceControl(false);if(t==='home')loadHome(false);if(t==='settings'){document.querySelectorAll('.settings-section').forEach(x=>x.classList.add('hidden'));$('.settings-home').classList.remove('hidden');loadSettings(false)}}
 async function boot(){try{const {data}=await supabaseClient.auth.getSession();if(data.session){const s=await api('session');await enterApplication(s.administrator.name)}}catch(e){console.error(e);await supabaseClient.auth.signOut()}}
