@@ -20,8 +20,8 @@
 <div class="field"><label>Cliente</label><input name="clientName" required></div>
 <div class="field"><label>Construtora</label><select name="builderId" id="builder"><option value="">Selecione (cadastro futuro)</option></select></div>
 <div class="field"><label>Empreendimento</label><input name="development" required></div>
-<div class="field"><label>VGV (R$)</label><input name="gvv" type="number" min="0" step=".01" required></div>
-<div class="field"><label>% comissão</label><input name="commissionRate" type="number" min="0" step=".0001" required></div>
+<div class="field"><label>VGV (R$)</label><input name="gvv" type="text" inputmode="decimal" data-sale-format="brl" placeholder="R$ 0,00" required></div>
+<div class="field"><label>% comissão</label><input name="commissionRate" type="text" inputmode="decimal" data-sale-format="percent" placeholder="0%" required></div>
 <div class="field"><label>Comissão bruta manual (R$) — opcional</label><input name="grossCommissionOverride" type="number" min="0" step=".01" placeholder="Deixe vazio para cálculo automático"></div>
 <div class="field"><label>Imposto previsto (%)</label><input id="expectedTaxRate" name="expectedTaxRate" type="number" min="0" max="100" step=".0001" value="0" required></div>
 </div><div class="form-actions"><button id="saleSubmitButton">Salvar venda</button></div><p id="saleMessage" class="muted"></p></form></div></section>
