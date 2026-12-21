@@ -641,3 +641,28 @@ main { width:100%; max-width:none!important; }
   grid-auto-flow:row!important; gap:12px!important;
 }
 #invoiceControlList .invoice-pair .invoice-card .form-actions {display:flex;flex-wrap:wrap;align-items:center}
+
+/* Par de notas: cada venda tem uma linha própria, independentemente da ordenação. */
+#invoiceControlList .invoice-pair-scroll {
+  display:block; width:100%; min-width:0; overflow-x:auto; box-sizing:border-box;
+  padding:18px 16px 16px;
+}
+#invoiceControlList .invoice-pair-row {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto;
+  gap:20px; align-items:start; width:100%; min-width:640px; box-sizing:border-box;
+}
+#invoiceControlList .invoice-pair-column {
+  display:block; grid-row:1; min-width:0; width:100%; margin:0;
+}
+#invoiceControlList .invoice-pair-column:first-child { grid-column:1; }
+#invoiceControlList .invoice-pair-column:last-child { grid-column:2; }
+#invoiceControlList .invoice-pair-column > .invoice-card {
+  display:block; width:100%; max-width:none; min-width:0; margin:0; box-sizing:border-box;
+}
+#invoiceControlList .invoice-pair-column .invoice-card .grid {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:12px;
+}
+@media(max-width:600px) {
+  #invoiceControlList .invoice-pair-scroll { padding:12px 10px; }
+  #invoiceControlList .invoice-pair-row { gap:12px; }
+}
