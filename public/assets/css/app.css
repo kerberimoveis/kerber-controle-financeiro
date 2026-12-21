@@ -595,3 +595,8 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
 .multi-filter-options .filter-search-header{position:sticky;top:0;z-index:10;display:block;width:100%;box-sizing:border-box;background:#000;padding:8px;border-bottom:1px solid #55472c;border-radius:7px 7px 0 0;isolation:isolate;}
 .multi-filter-options .filter-search-header .filter-search{position:static!important;display:block;width:100%!important;max-width:none!important;margin:0!important;padding:8px 10px!important;background:#101010!important;border:1px solid #55472c!important;border-radius:6px!important;box-shadow:none!important;box-sizing:border-box;}
 .multi-filter-options>label{margin:0 6px;}
+
+/* Cabeçalho opaco: elimina a passagem da lista pelas bordas durante a rolagem */
+.multi-filter-options:has(.filter-search-header){padding:0!important;overflow:auto;isolation:isolate;}
+.multi-filter-options .filter-search-header{position:sticky!important;top:0!important;left:0;right:0;z-index:100!important;display:block!important;width:100%!important;margin:0!important;padding:10px 12px!important;background:#000!important;opacity:1!important;border:0!important;border-radius:0!important;box-shadow:none!important;box-sizing:border-box;}
+.multi-filter-options .filter-search-header .filter-search{position:static!important;display:block!important;width:100%!important;min-width:0!important;margin:0!important;padding:8px 10px!important;background:#101010!important;box-sizing:border-box;}
