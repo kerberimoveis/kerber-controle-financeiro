@@ -483,3 +483,11 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
 .invoice-status-feedback { position:fixed; bottom:24px; right:24px; z-index:10000; max-width:min(420px,calc(100vw - 32px)); padding:14px 20px; border-radius:10px; background:#166534; color:#fff; border:1px solid #4ade80; box-shadow:0 6px 24px #0003; opacity:0; transform:translateY(12px); pointer-events:none; transition:opacity .2s,transform .2s; }
 .invoice-status-feedback.visible { opacity:1; transform:translateY(0); }
 @media(max-width:600px){.invoice-status-feedback{right:16px;bottom:16px;}}
+
+/* Separação entre o cabeçalho do cliente e os cartões de notas. */
+#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid { padding-top: 18px !important; }
+#invoiceControlList .invoice-issued-row > .invoice-issued-content { padding-top: 18px !important; }
+@media (max-width: 600px) {
+  #invoiceControlList .invoice-sale-accordion > .invoice-slot-grid,
+  #invoiceControlList .invoice-issued-row > .invoice-issued-content { padding-top: 12px !important; }
+}
