@@ -693,3 +693,14 @@ main { width:100%; max-width:none!important; }
   #invoiceControlList .nf-pair-viewport {padding:12px 0;}
   #invoiceControlList .nf-pair-table {border-spacing:10px 0!important;}
 }
+
+/* Visualização horizontal independente das grades anteriores. */
+#invoiceControlList .nf-horizontal > .nf-horizontal-item > .invoice-card {
+  display:block!important; width:100%!important; max-width:none!important;
+  min-width:0!important; margin:0!important; box-sizing:border-box!important;
+}
+#invoiceControlList .nf-horizontal .invoice-card .grid {
+  display:grid!important; grid-template-columns:minmax(0,1fr)!important;
+  grid-auto-flow:row!important; gap:12px!important;
+}
+#invoiceControlList .nf-horizontal .invoice-card .field {min-width:0!important;}
