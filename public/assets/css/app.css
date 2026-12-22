@@ -666,3 +666,30 @@ main { width:100%; max-width:none!important; }
   #invoiceControlList .invoice-pair-scroll { padding:12px 10px; }
   #invoiceControlList .invoice-pair-row { gap:12px; }
 }
+
+/* Nova visualização de notas: estrutura independente das grades anteriores. */
+#invoiceControlList .nf-sale {display:block; margin:12px 0; padding:0; min-width:0; overflow:hidden;}
+#invoiceControlList .nf-pair-viewport {display:block; width:100%; overflow-x:auto; padding:18px 16px 16px; box-sizing:border-box;}
+#invoiceControlList .nf-pair-table {
+  display:table!important; table-layout:fixed!important; border-collapse:separate!important;
+  border-spacing:16px 0!important; width:100%!important; min-width:660px!important;
+  margin:0!important; padding:0!important; box-sizing:border-box!important;
+}
+#invoiceControlList .nf-pair-cell {
+  display:table-cell!important; vertical-align:top!important; width:50%!important;
+  padding:0!important; margin:0!important; box-sizing:border-box!important;
+}
+#invoiceControlList .nf-pair-cell > .invoice-card {
+  display:block!important; width:100%!important; max-width:none!important; min-width:0!important;
+  margin:0!important; box-sizing:border-box!important;
+}
+#invoiceControlList .nf-pair-cell .invoice-card .grid {
+  display:grid!important; grid-template-columns:minmax(0,1fr)!important; gap:12px!important;
+}
+#invoiceControlList .nf-pair-cell .invoice-card .field {min-width:0;}
+#invoiceControlList .nf-pair-cell .invoice-card input,
+#invoiceControlList .nf-pair-cell .invoice-card select {width:100%; min-width:0; box-sizing:border-box;}
+@media(max-width:600px) {
+  #invoiceControlList .nf-pair-viewport {padding:12px 0;}
+  #invoiceControlList .nf-pair-table {border-spacing:10px 0!important;}
+}
