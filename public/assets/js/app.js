@@ -234,13 +234,16 @@ async function loadInvoiceControl(force=true){try{
  }else{
    visibleRows.sort((a,b)=>dateValue(b.signature_date).localeCompare(dateValue(a.signature_date)));
  }
+
  list.innerHTML=visibleRows.map(s=>{
    const expanded=focus&&Number(focus.saleId)===Number(s.id);
-   return '<details class="panel invoice-sale-accordion" id="invoice-sale-'+s.id+'" '+(expanded?'open':'')+'><summary class="invoice-sale-summary"><div class="invoice-sale-heading"><div><h2>'+esc(s.client_name)+'</h2><span class="muted">'+esc(s.brokerage_name)+' · '+esc(s.builder_name||'Construtora não informada')+' · '+esc(s.development)+'</span></div><span class="invoice-sale-meta"><span class="status">'+(s.invoices||[]).length+'/2 notas cadastradas</span><span class="invoice-sale-chevron">⌄</span></span></div></summary>'+
-   '<div class="invoice-pair-scroll"><div class="invoice-pair-row">'+
-   '<div class="invoice-pair-column">'+invoiceCard(s,1)+'</div>'+
-   '<div class="invoice-pair-column">'+invoiceCard(s,2)+'</div>'+
-   '</div></div></details>';
+   const cardForSlot=slot=>{
+     const matches=invoiceStatusFilter==='all'||(s.invoices||[]).some(i=>Number(i.slot)===slot&&i.status===invoiceStatusFilter);
+     return matches?invoiceCard(s,slot):'<div class="invoice-card"><h3>Nota fiscal '+slot+'</h3><p class="muted">Não corresponde ao filtro de status.</p></div>';
+   };
+   return '<details class="panel nf-sale" id="invoice-sale-'+s.id+'" '+(expanded?'open':'')+'>'+
+     '<summary class="invoice-sale-summary"><div class="invoice-sale-heading"><div><h2>'+esc(s.client_name)+'</h2><span class="muted">'+esc(s.brokerage_name)+' · '+esc(s.builder_name||'Construtora não informada')+' · '+esc(s.development)+'</span></div><span class="invoice-sale-meta"><span class="status">'+(s.invoices||[]).length+'/2 notas cadastradas</span><span class="invoice-sale-chevron">⌄</span></span></div></summary>'+
+     '<div class="nf-pair-viewport"><div class="nf-pair-table"><div class="nf-pair-cell">'+cardForSlot(1)+'</div><div class="nf-pair-cell">'+cardForSlot(2)+'</div></div></div></details>';
  }).join('')||'<p class="muted">Nenhuma venda encontrada para os filtros selecionados.</p>';
  if(focus){const target=focus.invoiceId?document.getElementById('invoice-card-'+focus.invoiceId):document.getElementById('invoice-sale-'+focus.saleId);if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.classList.add('invoice-focus-highlight')}invoiceFocus=null}
  }catch(e){$('#invoiceControlList').textContent=e.message}}
