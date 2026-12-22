@@ -2,6 +2,3 @@ project_id = "onspunarilnyylvjxacs"
 
 [functions.financeiro-api]
 verify_jwt = true
-
-[functions.financeiro-site]
-verify_jwt = false
