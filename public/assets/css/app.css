@@ -53,11 +53,8 @@ html{min-width:320px;scroll-behavior:smooth}body{overflow-x:hidden}img,svg,video
 .invoice-issued-content>.invoice-card{width:100%;max-width:none;box-sizing:border-box}
 
 
-/* Estrutura isolada: cada posição de nota é uma célula irmã, nunca filha do outro cartão. */
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;align-items:stretch!important;width:100%!important;min-width:0!important;padding:0 16px 16px!important;box-sizing:border-box!important;}
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell{display:block!important;grid-column:auto!important;min-width:0!important;width:100%!important;max-width:none!important;}
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell > .invoice-card{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important;margin:0!important;}
-@media(max-width:520px){#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;padding-left:10px!important;padding-right:10px!important}#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell > .invoice-card{padding:9px!important}}
+/* Estrutura isolada: cada posição de nota é uma célula irmã{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;align-items:stretch!important;width:100%!important;min-width:0!important;padding:0 16px 16px!important;box-sizing:border-box!important;}
+@media(max-width:520px){}
 
 
 /* Responsividade completa: notebook, tablet e celular */
@@ -109,7 +106,6 @@ html{min-width:320px;scroll-behavior:smooth}body{overflow-x:hidden}img,svg,video
   .form-actions button{flex:1 1 140px}
   .invoice-sale-heading{align-items:flex-start}
   .invoice-sale-meta{white-space:normal}
-  .invoice-slot-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
   .invoice-card .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width: 520px){
@@ -137,7 +133,6 @@ html{min-width:320px;scroll-behavior:smooth}body{overflow-x:hidden}img,svg,video
   .invoice-sale-heading{gap:8px}
   .invoice-sale-heading h2{font-size:15px;overflow-wrap:anywhere}
   .invoice-sale-meta{font-size:11px;align-items:flex-start}
-  .invoice-slot-grid{grid-template-columns:minmax(0,1fr)!important;gap:10px!important;padding:0 10px 12px!important}
   .invoice-card{padding:11px}
   .invoice-card .grid{grid-template-columns:minmax(0,1fr)}
   #invoiceControlList.invoice-issued-list{grid-template-columns:minmax(0,1fr)!important}
@@ -380,11 +375,6 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
 /* Ordenação: vendas recentes exibe Nota 1 e Nota 2 lado a lado;
    notas emitidas recentes exibe cada nota em uma linha independente. */
 @media(min-width:521px){
-  #invoiceControlList:not(.invoice-issued-list) .invoice-sale-accordion>.invoice-slot-grid{
-    display:grid!important;
-    grid-template-columns:repeat(2,minmax(0,1fr))!important;
-    gap:14px!important;
-  }
 }
 #invoiceControlList.invoice-issued-list{
   display:grid!important;
@@ -421,14 +411,11 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
   #tab-home .home-filter-controls>.field{min-width:0}
 }
 
-/* Layout final de notas: cartões irmãos, sem sobreposição */
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;width:100%;padding:0 16px 16px}
-#invoiceControlList .invoice-slot-cell{min-width:0}
-#invoiceControlList .invoice-slot-cell > .invoice-card{width:100%;min-width:0;max-width:100%;margin:0;box-sizing:border-box}
+/* Layout final de notas: cartões irmãos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;width:100%;padding:0 16px 16px}
 #invoiceControlList.invoice-issued-list{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 #invoiceControlList.invoice-issued-list > .invoice-issued-row{width:100%;min-width:0;grid-column:1/-1}
-@media(max-width:760px){#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{gap:10px;padding:0 10px 12px}}
-@media(max-width:520px){#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){}
+@media(max-width:520px){}
 /* Controles compartilhados */
 .sales-filter-controls .field,.invoice-filter-controls .field{min-width:0;gap:6px}
 .sales-filter-controls label,.invoice-filter-controls label{font-size:12px;color:var(--muted)}
@@ -478,17 +465,12 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
 .invoice-status-filter { cursor:pointer; text-align:left; color:inherit; font:inherit; }
 .invoice-status-filter:hover, .invoice-status-filter.active { border-color:#c9a34a; box-shadow:0 0 0 1px #c9a34a; }
 .invoice-status-filter.active small { color:#c9a34a; }
-.invoice-slot-cell:empty { display:none; }
 
 .invoice-status-feedback { position:fixed; bottom:24px; right:24px; z-index:10000; max-width:min(420px,calc(100vw - 32px)); padding:14px 20px; border-radius:10px; background:#166534; color:#fff; border:1px solid #4ade80; box-shadow:0 6px 24px #0003; opacity:0; transform:translateY(12px); pointer-events:none; transition:opacity .2s,transform .2s; }
 .invoice-status-feedback.visible { opacity:1; transform:translateY(0); }
 @media(max-width:600px){.invoice-status-feedback{right:16px;bottom:16px;}}
-
-/* Separação entre o cabeçalho do cliente e os cartões de notas. */
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid { padding-top: 18px !important; }
 #invoiceControlList .invoice-issued-row > .invoice-issued-content { padding-top: 18px !important; }
 @media (max-width: 600px) {
-  #invoiceControlList .invoice-sale-accordion > .invoice-slot-grid,
   #invoiceControlList .invoice-issued-row > .invoice-issued-content { padding-top: 12px !important; }
 }
 
@@ -496,29 +478,6 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
    Em telas estreitas, a área das notas rola horizontalmente sem sobrepor campos. */
 #invoiceControlList .invoice-sale-accordion{
   overflow-x:auto!important;
-}
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{
-  display:grid!important;
-  grid-template-columns:repeat(2,minmax(300px,1fr))!important;
-  gap:14px!important;
-  align-items:start!important;
-  width:100%!important;
-  min-width:628px!important;
-  padding:18px 16px 16px!important;
-  box-sizing:border-box!important;
-}
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell{
-  display:block!important;
-  grid-row:1!important;
-  min-width:0!important;
-  width:100%!important;
-  max-width:none!important;
-}
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > [data-invoice-slot="1"]{grid-column:1!important}
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > [data-invoice-slot="2"]{grid-column:2!important}
-#invoiceControlList .invoice-slot-cell:empty{display:none!important}
-#invoiceControlList .invoice-slot-cell > .invoice-card{
-  width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;
 }
 #invoiceControlList.invoice-issued-list{
   display:grid!important;
@@ -542,11 +501,6 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
 #invoiceControlList .invoice-card input,
 #invoiceControlList .invoice-card select{width:100%;min-width:0}
 @media(max-width:760px){
-  #invoiceControlList .invoice-sale-accordion > .invoice-slot-grid{
-    padding:12px 10px 12px!important;
-    min-width:614px!important;
-    gap:12px!important;
-  }
 }
 
 /* Feedback de operações demoradas: falhas devem ser distintas de confirmações. */
@@ -576,131 +530,38 @@ main { width:100%; max-width:none!important; }
   width:100%; max-width:none!important; min-width:0;
   overflow-x:auto!important; contain:none!important;
 }
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid {
-  display:grid!important; grid-template-columns:repeat(2,minmax(360px,1fr))!important;
-  grid-auto-flow:column!important; gap:20px!important; align-items:start!important;
-  width:100%!important; min-width:770px!important; max-width:none!important;
-  padding:18px 16px 16px!important; box-sizing:border-box!important;
-}
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell {
-  display:block!important; grid-row:1!important; min-width:0!important; width:100%!important;
-}
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > [data-invoice-slot="1"] { grid-column:1!important; }
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > [data-invoice-slot="2"] { grid-column:2!important; }
-#invoiceControlList .invoice-sale-accordion > .invoice-slot-grid > .invoice-slot-cell:empty { display:none!important; }
-#invoiceControlList .invoice-slot-cell > .invoice-card {
-  width:100%!important; max-width:none!important; min-width:0!important; margin:0!important;
-}
 #invoiceControlList .invoice-card .grid { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
 #invoiceControlList.invoice-issued-list {
   grid-template-columns:repeat(2,minmax(360px,1fr))!important;
   width:100%; max-width:none!important; overflow-x:auto!important;
 }
-
-/* Layout exclusivo do par de notas por venda. Não reutiliza a grade antiga. */
-#invoiceControlList .invoice-sale-accordion > .invoice-pair {
-  display:flex!important; flex-flow:row nowrap!important;
-  align-items:flex-start!important; gap:20px!important;
-  width:100%!important; min-width:0!important; max-width:none!important;
-  padding:18px 16px 16px!important; box-sizing:border-box!important;
-  overflow-x:auto;
-}
-#invoiceControlList .invoice-pair > .invoice-pair-slot {
-  display:block!important; flex:1 0 360px!important; width:0!important;
-  min-width:360px!important; max-width:none!important; margin:0!important;
-}
-#invoiceControlList .invoice-pair > .invoice-pair-slot:empty { display:none!important; }
-#invoiceControlList .invoice-pair-slot > .invoice-card {
-  display:block!important; width:100%!important; min-width:0!important;
-  max-width:none!important; margin:0!important; box-sizing:border-box!important;
-}
 @media(max-width:600px) {
-  #invoiceControlList .invoice-sale-accordion > .invoice-pair { padding:12px 10px!important; gap:12px!important; }
 }
 
-/* Notas por venda: duas colunas externas; uma coluna interna por nota. */
-#invoiceControlList:not(.invoice-issued-list) .invoice-sale-accordion > .invoice-pair {
-  display:grid!important;
-  grid-template-columns:repeat(2,minmax(0,1fr))!important;
-  grid-template-rows:auto!important;
-  grid-auto-flow:row!important;
-  align-items:start!important;
-  gap:20px!important;
-  width:100%!important; min-width:720px!important; max-width:none!important;
-  padding:18px 16px 16px!important; box-sizing:border-box!important;
-}
-#invoiceControlList:not(.invoice-issued-list) .invoice-pair > .invoice-pair-slot {
-  display:block!important; width:100%!important; min-width:0!important;
-  grid-row:1!important; margin:0!important; max-width:none!important;
-}
-#invoiceControlList:not(.invoice-issued-list) .invoice-pair > [data-invoice-slot="1"] {grid-column:1!important}
-#invoiceControlList:not(.invoice-issued-list) .invoice-pair > [data-invoice-slot="2"] {grid-column:2!important}
-#invoiceControlList:not(.invoice-issued-list) .invoice-pair > .invoice-pair-slot:empty {display:none!important}
-#invoiceControlList .invoice-pair .invoice-card .grid {
-  display:grid!important; grid-template-columns:minmax(0,1fr)!important;
-  grid-auto-flow:row!important; gap:12px!important;
-}
-#invoiceControlList .invoice-pair .invoice-card .form-actions {display:flex;flex-wrap:wrap;align-items:center}
-
-/* Par de notas: cada venda tem uma linha própria, independentemente da ordenação. */
-#invoiceControlList .invoice-pair-scroll {
+/* Par de notas: cada venda tem uma linha própria{
   display:block; width:100%; min-width:0; overflow-x:auto; box-sizing:border-box;
   padding:18px 16px 16px;
 }
-#invoiceControlList .invoice-pair-row {
-  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto;
-  gap:20px; align-items:start; width:100%; min-width:640px; box-sizing:border-box;
-}
-#invoiceControlList .invoice-pair-column {
-  display:block; grid-row:1; min-width:0; width:100%; margin:0;
-}
-#invoiceControlList .invoice-pair-column:first-child { grid-column:1; }
-#invoiceControlList .invoice-pair-column:last-child { grid-column:2; }
-#invoiceControlList .invoice-pair-column > .invoice-card {
-  display:block; width:100%; max-width:none; min-width:0; margin:0; box-sizing:border-box;
-}
-#invoiceControlList .invoice-pair-column .invoice-card .grid {
-  display:grid; grid-template-columns:minmax(0,1fr); gap:12px;
-}
 @media(max-width:600px) {
-  #invoiceControlList .invoice-pair-scroll { padding:12px 10px; }
-  #invoiceControlList .invoice-pair-row { gap:12px; }
 }
 
 /* Nova visualização de notas: estrutura independente das grades anteriores. */
 #invoiceControlList .nf-sale {display:block; margin:12px 0; padding:0; min-width:0; overflow:hidden;}
 #invoiceControlList .nf-pair-viewport {display:block; width:100%; overflow-x:auto; padding:18px 16px 16px; box-sizing:border-box;}
-#invoiceControlList .nf-pair-table {
-  display:table!important; table-layout:fixed!important; border-collapse:separate!important;
-  border-spacing:16px 0!important; width:100%!important; min-width:660px!important;
-  margin:0!important; padding:0!important; box-sizing:border-box!important;
-}
-#invoiceControlList .nf-pair-cell {
-  display:table-cell!important; vertical-align:top!important; width:50%!important;
-  padding:0!important; margin:0!important; box-sizing:border-box!important;
-}
-#invoiceControlList .nf-pair-cell > .invoice-card {
-  display:block!important; width:100%!important; max-width:none!important; min-width:0!important;
-  margin:0!important; box-sizing:border-box!important;
-}
-#invoiceControlList .nf-pair-cell .invoice-card .grid {
-  display:grid!important; grid-template-columns:minmax(0,1fr)!important; gap:12px!important;
-}
-#invoiceControlList .nf-pair-cell .invoice-card .field {min-width:0;}
-#invoiceControlList .nf-pair-cell .invoice-card input,
-#invoiceControlList .nf-pair-cell .invoice-card select {width:100%; min-width:0; box-sizing:border-box;}
 @media(max-width:600px) {
   #invoiceControlList .nf-pair-viewport {padding:12px 0;}
-  #invoiceControlList .nf-pair-table {border-spacing:10px 0!important;}
 }
 
-/* Visualização horizontal independente das grades anteriores. */
-#invoiceControlList .nf-horizontal > .nf-horizontal-item > .invoice-card {
-  display:block!important; width:100%!important; max-width:none!important;
-  min-width:0!important; margin:0!important; box-sizing:border-box!important;
-}
-#invoiceControlList .nf-horizontal .invoice-card .grid {
-  display:grid!important; grid-template-columns:minmax(0,1fr)!important;
-  grid-auto-flow:row!important; gap:12px!important;
-}
-#invoiceControlList .nf-horizontal .invoice-card .field {min-width:0!important;}
+
+/* Notas por venda: duas colunas externas, campos internos em coluna única. */
+#invoiceControlList .nf-sale { display:block; margin:12px 0; min-width:0; overflow:hidden; }
+#invoiceControlList .nf-pair-viewport { display:block; width:100%; overflow-x:auto; padding:18px 16px 16px; box-sizing:border-box; }
+#invoiceControlList .nf-horizontal { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px; align-items:start; width:100%; min-width:680px; box-sizing:border-box; }
+#invoiceControlList .nf-horizontal-item { display:block; min-width:0; grid-row:1; }
+#invoiceControlList .nf-horizontal-item[data-slot="1"] { grid-column:1; }
+#invoiceControlList .nf-horizontal-item[data-slot="2"] { grid-column:2; }
+#invoiceControlList .nf-horizontal-item > .invoice-card { display:block; width:100%; max-width:none; min-width:0; margin:0; box-sizing:border-box; }
+#invoiceControlList .nf-horizontal-item .invoice-card .grid { display:grid; grid-template-columns:minmax(0,1fr); grid-auto-flow:row; gap:12px; }
+#invoiceControlList .nf-horizontal-item .invoice-card .field { min-width:0; }
+#invoiceControlList .nf-horizontal-item .invoice-card input,
+#invoiceControlList .nf-horizontal-item .invoice-card select { width:100%; min-width:0; box-sizing:border-box; }
