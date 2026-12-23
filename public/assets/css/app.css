@@ -678,7 +678,7 @@ main{ width:100%; max-width:none!important; }
   position:static;
   height:auto;
   min-height:58px;
-  padding:10px 0 14px;
+  padding:10px 0 14px 6px;
   margin-bottom:14px;
   display:flex;
   align-items:flex-start;
