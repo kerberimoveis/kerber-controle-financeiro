@@ -352,7 +352,7 @@ async function loadInvoiceControl(force=true){try{
    const show2=invoiceStatusFilter==='all'||note2?.status===invoiceStatusFilter;
    return '<section class="invoice-sale-view'+(saleExpanded?' invoice-sale-expanded':'')+'" id="invoice-sale-'+s.id+'">'+
      '<header class="invoice-sale-header">'+
-        '<div class="invoice-sale-details"><h2>'+esc(s.client_name)+'</h2><p>'+esc(s.brokerage_name)+' · '+esc(s.builder_name||'Construtora não informada')+' '+esc(s.development)+'</p></div>'+
+        '<div class="invoice-sale-details"><h2>'+esc(s.client_name)+'</h2><p>'+esc(s.brokerage_name)+' · '+esc(s.broker_name||'Corretor não informado')+' · '+esc(s.builder_name||'Construtora não informada')+' · '+esc(s.development)+'</p></div>'+
       '<div class="invoice-sale-actions"><span>'+ (s.invoices||[]).length+'/2 notas cadastradas</span><button type="button" class="invoice-sale-toggle" aria-expanded="'+saleExpanded+'" onclick="toggleInvoiceSale('+s.id+')">'+(saleExpanded?'Recolher detalhes':'Ver detalhes')+'</button></div>'+
      '</header>'+
      '<div class="invoice-notes-grid">'+
