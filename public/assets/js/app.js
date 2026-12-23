@@ -875,19 +875,25 @@ function advanceFilteredRows(){
 }
 function renderAdvanceOverview(){
  const rows=advanceData.advances||[];
- const totalPrincipal=rows.reduce((sum,a)=>sum+Number(a.principal||0),0);
- const totalContracted=rows.reduce((sum,a)=>sum+Number(a.total||0),0);
- const totalDeducted=rows.reduce((sum,a)=>sum+Number(a.deducted||0),0);
  const totalBalance=rows.reduce((sum,a)=>sum+Math.max(0,Number(a.balance||0)),0);
  const peopleWithBalance=new Set(rows.filter(a=>Number(a.balance)>0.009).map(a=>Number(a.person_id))).size;
+ const pendingCapacityByPerson=new Map();
+ for(const person of advanceData.people||[]){
+  const capacity=(advanceData.invoices||[]).filter(invoice=>
+   person.role==='director'||
+   (person.role==='manager'&&Number(person.brokerage_id)===Number(invoice.brokerage_id))||
+   (person.role==='broker'&&(Number(person.broker_id)===Number(invoice.broker_id)||Number(person.broker_id)===Number(invoice.agency_broker_id)))
+  ).reduce((sum,invoice)=>sum+advanceInvoiceShare(person,invoice),0);
+  const outstanding=rows.filter(a=>Number(a.person_id)===Number(person.id)).reduce((sum,a)=>sum+Math.max(0,Number(a.balance||0)),0);
+  pendingCapacityByPerson.set(Number(person.id),Math.min(outstanding,capacity));
+ }
+ const totalPendingDiscountable=[...pendingCapacityByPerson.values()].reduce((sum,value)=>sum+value,0);
  $('#advanceOverview').innerHTML=
   '<div class="advance-kpi-grid">'+
-   '<article class="advance-kpi"><span>Total concedido</span><strong>'+money(totalPrincipal)+'</strong><small>Valor efetivamente adiantado</small></article>'+
-   '<article class="advance-kpi"><span>Saldo em aberto</span><strong>'+money(totalBalance)+'</strong><small>Inclui juros previstos no desconto</small></article>'+
-   '<article class="advance-kpi"><span>Já descontado</span><strong>'+money(totalDeducted)+'</strong><small>Abatimentos registrados nos repasses</small></article>'+
+   '<article class="advance-kpi"><span>Saldo em aberto</span><strong>'+money(totalBalance)+'</strong><small>Adiantamentos que ainda precisam ser descontados</small></article>'+
+   '<article class="advance-kpi"><span>Disponível para desconto em notas emitidas</span><strong>'+money(totalPendingDiscountable)+'</strong><small>Comissões de notas emitidas aguardando pagamento, limitadas ao saldo dos adiantamentos</small></article>'+
    '<article class="advance-kpi"><span>Beneficiários com saldo</span><strong>'+peopleWithBalance+'</strong><small>'+rows.length+' lançamento(s) no histórico</small></article>'+
-  '</div>'+
-  '<div class="advance-overview-secondary"><span>Total previsto para desconto</span><strong>'+money(totalContracted)+'</strong></div>';
+  '</div>';
  const grouped=new Map();
  for(const a of rows){
   const id=Number(a.person_id);
@@ -909,7 +915,6 @@ function renderAdvanceOverview(){
  personSelect.innerHTML='<option value="all">Todos os beneficiários</option>'+advanceData.people.map(p=>'<option value="'+Number(p.id)+'">'+esc(advancePersonLabel(p))+'</option>').join('');
  brokerageSelect.value=oldBrokerage;personSelect.value=oldPerson;
 }
-
 function advanceInvoiceShare(person,invoice){
  if(!person||!invoice)return 0;
  const net=Math.round((Number(invoice.gross_amount)*(1-Number(invoice.tax_rate)/100)+Number.EPSILON)*100)/100;
