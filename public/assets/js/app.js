@@ -86,7 +86,7 @@ async function api(action,payload={}){const {data,error}=await supabaseClient.fu
   else if(typeof detail==='string'&&detail.trim()&&!/edge function|non-2xx|postgres|sql|stack|exception|duplicate key|constraint|internal server|pgrst/i.test(detail))message=detail;
   throw new Error(message);
 }
-if(data?.error)throw new Error(typeof data.error==='string'&&!/edge function|non-2xx|postgres|sql|stack|exception|duplicate key|constraint|internal server|pgrst/i.test(data.error)?data.error:'Não foi possível concluir a operação. Tente novamente em instantes.');if((action.startsWith('sales.')&&!['sales.list','sales.recent'].includes(action))||action.startsWith('invoices.')||action==='payments.markPayout'){salesLoaded=false;homeData=null}if(action.startsWith('catalog.')&&!action.endsWith('.list')){const type=payload.type||$('#catalogType')?.value;if(type)catalogLoaded[type]=false}if(action.startsWith('admins.')&&!action.endsWith('.list'))adminCache.loaded=false;return data}
+if(data?.error)throw new Error(typeof data.error==='string'&&!/edge function|non-2xx|postgres|sql|stack|exception|duplicate key|constraint|internal server|pgrst/i.test(data.error)?data.error:'Não foi possível concluir a operação. Tente novamente em instantes.');if((action.startsWith('sales.')&&action!=='sales.list')||action.startsWith('invoices.')||action==='payments.markPayout'){salesLoaded=false;homeData=null}if(action.startsWith('catalog.')&&!action.endsWith('.list')){const type=payload.type||$('#catalogType')?.value;if(type)catalogLoaded[type]=false}if(action.startsWith('admins.')&&!action.endsWith('.list'))adminCache.loaded=false;return data}
 function showMainMenu(){showTab('home')}
 function showTab(t){document.querySelectorAll('[id^=tab-]').forEach(x=>x.classList.add('hidden'));$('#tab-'+t).classList.remove('hidden');const activeTab=t==='new'?'sales':t;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===activeTab));$('#backButton').classList.add('hidden');$('#pageTitle').textContent=({home:'Painel financeiro',sales:'Vendas',new:'Cadastro de venda',invoices:'Notas',payments:'Pagamentos',advances:'Adiantamentos',settings:'Configurações'})[t]||'Kerber Financeiro';$('#pageSubtitle').textContent=({home:'Visão consolidada das quatro imobiliárias',sales:'Consulte e gerencie as vendas cadastradas',new:'Informe os dados da nova venda',invoices:'Controle e acompanhamento das notas fiscais',payments:'Controle de pagamentos',advances:'Controle de adiantamentos',settings:''})[t]||'';if(t==='sales')loadSales(false);if(t==='invoices')loadInvoiceControl(false);if(t==='payments')loadPayments();if(t==='advances')loadAdvances();if(t==='home')loadHome(false);if(t==='settings'){document.querySelectorAll('.settings-section').forEach(x=>x.classList.add('hidden'));$('.settings-home').classList.remove('hidden');loadSettings(false)}}
 async function boot(){try{const {data}=await supabaseClient.auth.getSession();if(data.session){const s=await api('session');await enterApplication(s.administrator.name)}}catch(e){console.error(e);await supabaseClient.auth.signOut()}}
@@ -126,6 +126,7 @@ function handleInvoiceSaleKeydown(viewKey,event){
  event.preventDefault();
  toggleInvoiceSale(viewKey,event);
 }
+function invoiceHasEmissionData(inv){return Boolean(inv?.date&&String(inv?.number||'').trim()&&inv?.gross!=null&&inv?.taxRate!=null)}
 function invoiceNoteView(sale,slot){
  const inv=(sale.invoices||[]).find(item=>Number(item.slot)===slot);
  if(!inv){
@@ -133,7 +134,7 @@ function invoiceNoteView(sale,slot){
    '<header><div><span>Nota aguardando número</span><small>Ainda não cadastrada</small></div></header>'+
    '<button type="button" onclick="createInvoice('+sale.id+','+slot+')">Adicionar nota</button></article>';
  }
- const locked=inv.paid||inv.status==='aguardando_pagamento';
+ const locked=inv.paid||(inv.status==='aguardando_pagamento'&&invoiceHasEmissionData(inv));
  const disabled=locked?'disabled':'';
  const date=inv.date?String(inv.date).slice(0,10):'';
  const grossValue=Number(inv.gross);
@@ -146,15 +147,15 @@ function invoiceNoteView(sale,slot){
  const statusOptions=inv.paid
   ?[[inv.status,invoiceStatusLabels[inv.status]||inv.status]]
   :statusOrder.filter((_,index)=>index>=currentIndex&&index<=currentIndex+1).map(key=>[key,invoiceStatusLabels[key]]);
- return '<article class="invoice-note" id="invoice-card-'+inv.id+'" data-invoice-slot="'+slot+'">'+
+ return '<article class="invoice-note" id="invoice-card-'+inv.id+'" data-invoice-slot="'+slot+'" data-invoice-status="'+esc(inv.status)+'">'+
   '<header><div><span>'+(inv.number?'Nota Nº '+esc(inv.number):'Nota aguardando número')+'</span><small>'+esc(invoiceStatusLabels[inv.status]||'Aguardando pedido')+'</small></div>'+'</header>'+
   '<form data-invoice-id="'+inv.id+'" onsubmit="saveInvoice(event,'+inv.id+')">'+
    '<div class="invoice-note-status"><label>Status<select name="status" data-saved-status="'+inv.status+'" '+disabled+' onchange="saveInvoiceStatus(this)">'+statusOptions.map(([key,label])=>'<option value="'+key+'" '+(inv.status===key?'selected':'')+'>'+label+'</option>').join('')+'</select></label><div class="invoice-status-save-feedback" aria-live="polite"></div></div>'+
    '<div class="invoice-emission-fields '+(['aguardando_pagamento'].includes(inv.status)?'':'hidden')+'">'+
-    '<label>Data NF<input name="date" type="date" value="'+date+'" '+disabled+' onchange="retryInvoiceStatus(this.form)"></label>'+
-    '<label>Nº NF<input name="number" type="text" inputmode="numeric" pattern="[0-9]+" title="Informe apenas números" oninput="this.value=this.value.replace(/[^0-9]/g,\'\')" value="'+esc(inv.number||'')+'" '+disabled+' onchange="retryInvoiceStatus(this.form)"></label>'+
-    '<label>Valor NF (R$)<input name="gross" type="text" inputmode="decimal" data-invoice-format="brl" placeholder="R$ 0,00" value="'+gross+'" '+disabled+' onchange="retryInvoiceStatus(this.form)"></label>'+
-    '<label>Imposto NF (%)<input name="taxRate" type="text" inputmode="decimal" data-invoice-format="percent" placeholder="0%" value="'+tax+'" '+disabled+' onchange="retryInvoiceStatus(this.form)"></label>'+
+    '<label>Data NF<input name="date" type="date" value="'+date+'" '+disabled+'></label>'+
+    '<label>Nº NF<input name="number" type="text" inputmode="numeric" pattern="[0-9]+" title="Informe apenas números" oninput="this.value=this.value.replace(/[^0-9]/g,\'\')" value="'+esc(inv.number||'')+'" '+disabled+'></label>'+
+    '<label>Valor NF (R$)<input name="gross" type="text" inputmode="decimal" data-invoice-format="brl" placeholder="R$ 0,00" value="'+gross+'" '+disabled+'></label>'+
+    '<label>Imposto NF (%)<input name="taxRate" type="text" inputmode="decimal" data-invoice-format="percent" placeholder="0%" value="'+tax+'" '+disabled+'></label>'+
     '<div class="invoice-net-view"><span>Valor líquido</span><strong>'+net+'</strong></div>'+
    '</div>'+
    (inv.paid
@@ -162,7 +163,7 @@ function invoiceNoteView(sale,slot){
       (inv.status==='aguardando_repasse'
        ?'<button type="button" class="invoice-payment-link" onclick="openPaymentInvoice('+inv.id+')">Ir para esta nota em Pagamentos</button>'
        :'')+'</div>'
-    :locked?' ':'<footer class="invoice-note-actions">'+ (slot===2?'<button type="button" class="invoice-delete-button" onclick="deleteInvoice('+inv.id+','+slot+')">Excluir nota</button>':'')+'</footer>')+
+    :locked?' ':'<footer class="invoice-note-actions">'+'<button type="submit" class="save-invoice-button" data-save-invoice '+(inv.status==='aguardando_pagamento'?'':'hidden')+'>Salvar Nota</button>'+(slot===2?'<button type="button" class="invoice-delete-button" onclick="deleteInvoice('+inv.id+','+slot+')">Excluir nota</button>':'')+'</footer>')+
   '</form>'+
   (!inv.paid&&inv.status==='aguardando_pagamento'&&inv.date&&inv.number&&inv.gross!=null&&inv.taxRate!=null
    ?'<form class="invoice-payment-confirmation" onsubmit="markInvoicePaid(event,'+inv.id+')"><label>Data de recebimento<input name="receivedAt" type="date"></label><button type="submit" class="confirm-payment-button">Confirmar recebimento</button></form>'
@@ -197,7 +198,11 @@ function showInvoiceStatusFeedback(message, isError=false){
 function toggleInvoiceFields(select){
  const form=select?.closest('form');
  const fields=form?.querySelector('.invoice-emission-fields');
- if(fields)fields.classList.toggle('hidden',!['aguardando_pagamento'].includes(select.value));
+ if(fields)fields.classList.toggle('hidden',select.value!=='aguardando_pagamento');
+ const saveButton=form?.querySelector('[data-save-invoice]');
+ if(saveButton)saveButton.hidden=select.value!=='aguardando_pagamento';
+ const card=form?.closest('.invoice-note');
+ if(card){card.dataset.invoiceStatus=select.value;const label=card.querySelector('header small');if(label)label.textContent=invoiceStatusLabels[select.value]||select.value;}
 }
 function setInvoiceStatusSaveFeedback(form,message,error=false){
  const feedback=form?.querySelector('.invoice-status-save-feedback');
@@ -229,21 +234,18 @@ function invoiceStatusHasRequiredData(form,status){
 async function saveInvoiceStatus(select){
  const form=select?.closest('form');
  if(!form)return;
- toggleInvoiceFields(select);
  const status=select.value;
+ toggleInvoiceFields(select);
  select.dataset.pendingStatus=status;
+ if(status==='aguardando_pagamento'){
+  setInvoiceStatusSaveFeedback(form,invoiceStatusHasRequiredData(form,status)?'Confira os dados e clique em Salvar Nota.':'Preencha data, número, valor e imposto e clique em Salvar Nota.');
+  return;
+ }
  if(!invoiceStatusHasRequiredData(form,status)){
-  setInvoiceStatusSaveFeedback(form,'Preencha data, número, valor e imposto para salvar este status.');
+  setInvoiceStatusSaveFeedback(form,'Preencha os dados obrigatórios para salvar este status.');
   return;
  }
  await persistInvoiceStatus(form,select,status);
-}
-async function retryInvoiceStatus(form){
- const select=form?.elements.status;
- const status=select?.dataset.pendingStatus;
- if(status&&invoiceStatusHasRequiredData(form,status)){
-  await persistInvoiceStatus(form,select,status);
- }
 }
 async function persistInvoiceStatus(form,select,status){
  const id=Number(form.dataset.invoiceId);
@@ -302,7 +304,7 @@ async function createInvoice(saleId,slot){
 
 const invoicePending = new Set();
 function invoiceActionBusy(id,busy,label){
- const card=document.getElementById('invoice-card-'+id)||document.getElementById('issued-invoice-'+id);
+ const card=document.getElementById('invoice-card-'+id)||document.getElementById('invoice-issued-item-'+id);
  if(!card)return;
  card.querySelectorAll('button').forEach(b=>{
    if(busy){b.dataset.wasDisabled=String(b.disabled);b.disabled=true;}
@@ -319,7 +321,13 @@ async function refreshInvoiceViews(saleId){
 }
 async function saveInvoice(event,id){
  event.preventDefault();if(invoicePending.has(id))return;
- const f=getInvoiceFormData(event.target);
+ const form=event.currentTarget;
+ const status=form.elements.status?.value;
+ if(status==='aguardando_pagamento'&&!invoiceStatusHasRequiredData(form,status)){
+  setInvoiceStatusSaveFeedback(form,'Preencha data, número, valor e imposto antes de salvar a nota.',true);
+  return;
+ }
+ const f=getInvoiceFormData(form);
  if(!f)return;
  const saleId=sales.find(s=>(s.invoices||[]).some(i=>Number(i.id)===Number(id)))?.id;
  invoicePending.add(id);invoiceActionBusy(id,true,'Salvando nota…');
@@ -327,7 +335,8 @@ async function saveInvoice(event,id){
    await api('invoices.update',{invoiceId:id,invoice:f});
    if(saleId)invoiceFocus={saleId,invoiceId:id};
    await refreshInvoiceViews(saleId);
- }catch(e){alert(e.message)}
+   showInvoiceStatusFeedback('Nota salva com sucesso.');
+ }catch(e){showInvoiceStatusFeedback(e.message,true)}
  finally{invoicePending.delete(id);invoiceActionBusy(id,false)}
 }
 async function deleteInvoice(id,slot){
