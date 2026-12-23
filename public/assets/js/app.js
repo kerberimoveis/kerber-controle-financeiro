@@ -425,7 +425,10 @@ async function loadPayments(force=true){
    const date=String(sale.signature_date||'').slice(0,10);
    return multiMatches('paymentBrokerage',sale.brokerage_id)&&multiMatches('paymentBuilder',sale.builder_id)&&multiMatches('paymentBroker',sale.broker_id)&&(!from||date>=from)&&(!to||date<=to)&&(!search||normalizeFilterSearch(p.client_name||'').includes(search)||String(p.invoice_number||'').includes(search));
   });
-  $('#paymentSummary').innerHTML='<div class="card"><small>Notas recebidas</small><b>'+payments.length+'</b></div><div class="card"><small>Total líquido recebido</small><b>'+money(payments.reduce((sum,p)=>sum+Number(p.net_amount||0),0))+'</b></div>';
+  const paymentIsFinalized=payment=>{const recipients=payoutRecipients.filter(recipient=>recipient.key==='agency'?payment.agency_broker_id!=null:recipient.key!=='broker'||payment.broker_name);return recipients.length>0&&recipients.every(recipient=>Boolean(payment[recipient.paidField]))};
+  const awaitingPayoutCount=payments.filter(payment=>!paymentIsFinalized(payment)).length;
+  const finalizedCount=payments.length-awaitingPayoutCount;
+  $('#paymentSummary').innerHTML='<div class="card payment-summary-status payment-summary-awaiting"><small>Aguardando repasse</small><b>'+awaitingPayoutCount+'</b></div><div class="card payment-summary-status payment-summary-finalized"><small>Finalizados</small><b>'+finalizedCount+'</b></div>';
   if(paymentFocusInvoice!==null)expandedPaymentInvoices.add(String(paymentFocusInvoice));
   list.innerHTML=payments.length?payments.map(payment=>{
    const key=String(Number(payment.invoice_id)),expanded=expandedPaymentInvoices.has(key);
@@ -488,7 +491,7 @@ async function loadInvoiceControl(force=true){try{
  const dateValue=v=>v?String(v).slice(0,10):'';
  const all=rows.flatMap(s=>(s.invoices||[]).map(i=>({...i,sale:s})));
  const count=status=>all.filter(i=>i.status===status).length;
- $('#invoiceSummary').innerHTML=Object.entries(invoiceStatusLabels).map(([status,label])=>'<button type="button" class="card invoice-status-filter filter-chip '+(invoiceStatusFilter===status?'active':'')+'" aria-pressed="'+(invoiceStatusFilter===status)+'" onclick="selectInvoiceStatus(\''+status+'\')"><small>'+label+'</small><b>'+count(status)+'</b></button>').join('')+(invoiceStatusFilter!=='all'?'<button type="button" class="secondary" onclick="selectInvoiceStatus(\'all\')">Limpar filtro de status</button>':'');
+ $('#invoiceSummary').innerHTML=Object.entries(invoiceStatusLabels).map(([status,label])=>'<button type="button" class="card invoice-status-filter filter-chip invoice-status-'+status+' '+(invoiceStatusFilter===status?'active':'')+'" data-status="'+status+'"  aria-pressed="'+(invoiceStatusFilter===status)+'" onclick="selectInvoiceStatus(\''+status+'\')"><small>'+label+'</small><b>'+count(status)+'</b></button>').join('')+(invoiceStatusFilter!=='all'?'<button type="button" class="secondary" onclick="selectInvoiceStatus(\'all\')">Limpar filtro de status</button>':'');
  const list=$('#invoiceControlList');
  let visibleRows=rows.filter(s=>invoiceStatusFilter==='all'||(s.invoices||[]).some(i=>i.status===invoiceStatusFilter));
  let issuedRows=[];
