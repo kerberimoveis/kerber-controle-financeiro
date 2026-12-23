@@ -112,3 +112,21 @@ test('Pagamentos utiliza expansão e recolhimento acessível por nota', () => {
   assert.match(css, /\.payment-invoice-details\{display:none\}/);
   assert.match(css, /\.payment-invoice-expanded \.payment-invoice-details\{display:block\}/);
 });
+
+test('visão geral de adiantamentos apresenta saldos, beneficiários e histórico filtrável antes do formulário', () => {
+  const advances = html.slice(html.indexOf('<section id="tab-advances"'), html.indexOf('<section id="tab-new"'));
+  assert.ok(advances.indexOf('id="advanceOverview"') < advances.indexOf('id="advanceBeneficiaries"'));
+  assert.ok(advances.indexOf('id="advanceBeneficiaries"') < advances.indexOf('id="advanceList"'));
+  assert.ok(advances.indexOf('id="advanceList"') < advances.indexOf('<h2>Novo adiantamento</h2>'));
+  for (const id of ['advanceHistoryBrokerage','advanceHistoryPerson','advanceHistoryFrom','advanceHistoryTo']) {
+    assert.ok(advances.includes('id="'+id+'"'), 'Filtro ausente: '+id);
+  }
+  assert.match(js, /function renderAdvanceOverview\(\)/);
+  assert.match(js, /function advanceFilteredRows\(\)/);
+  assert.match(js, /a\.balance/);
+  assert.match(api, /greatest\(0,a\.total-coalesce\(\(SELECT sum\(d\.amount\)/);
+  assert.match(api, /COALESCE\(p\.brokerage_id,pb\.brokerage_id\)/);
+  assert.match(css, /\.advance-kpi-grid/);
+  assert.match(css, /\.advance-beneficiary-grid/);
+  assert.match(css, /@media\(max-width:650px\)/);
+});
