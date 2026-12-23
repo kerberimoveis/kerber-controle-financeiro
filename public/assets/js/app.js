@@ -90,33 +90,48 @@ function payoutButton(inv,recipient,label){
  const done=!!inv[{broker:'brokerPaidAt',agency:'agencyPaidAt',manager:'managerPaidAt',director:'directorPaidAt'}[recipient]];
  return '<button type="button" class="'+(done?'secondary':'')+'" '+(done?'disabled':'')+' onclick="markInvoicePayout('+inv.id+',\''+recipient+'\')">'+(done?'✓ ':'')+label+(done?' · realizado':' · confirmar')+'</button>';
 }
-function invoiceCard(s,slot){
- const inv=s.invoices.find(i=>Number(i.slot)===slot);
- if(!inv)return '<div class="invoice-card"><h3>Nota fiscal '+slot+'</h3><p class="muted">Ainda não cadastrada.</p><button onclick="createInvoice('+s.id+','+slot+')">Adicionar nota '+slot+'</button></div>';
- const disabled=inv.paid?'disabled':'', date=inv.date?String(inv.date).slice(0,10):'', gross=inv.gross??'', tax=inv.taxRate??'', net=inv.net==null?'—':money(inv.net);
+function invoiceNoteView(sale,slot){
+ const inv=(sale.invoices||[]).find(item=>Number(item.slot)===slot);
+ if(!inv){
+  return '<article class="invoice-note invoice-note-empty"><header><span>Nota '+slot+'</span><small>Ainda não cadastrada</small></header><button type="button" onclick="createInvoice('+sale.id+','+slot+')">Adicionar nota '+slot+'</button></article>';
+ }
+ const disabled=inv.paid?'disabled':'';
+ const date=inv.date?String(inv.date).slice(0,10):'';
+ const gross=inv.gross??'';
+ const tax=inv.taxRate??'';
+ const net=inv.net==null?'—':money(inv.net);
  const statusOrder=['aguardando_pedido','aguardando_emissao','aguardando_pagamento'];
  const currentIndex=statusOrder.indexOf(inv.status);
- const statusOptions=inv.paid?[[inv.status,invoiceStatusLabels[inv.status]]]:Object.entries(invoiceStatusLabels).filter(([k])=>statusOrder.indexOf(k)>=currentIndex&&statusOrder.indexOf(k)<=Math.min(currentIndex+1,2));
- let payouts='';
- if(inv.paid){
-  payouts='<div class="invoice-payouts"><h4>Confirmação dos repasses</h4><div class="form-actions">'+
-   payoutButton(inv,'broker','Corretor')+
-   (s.agency_broker_id?payoutButton(inv,'agency','Agenciador'):'')+
-   payoutButton(inv,'manager','Gerente')+
-   payoutButton(inv,'director','Diretor')+
-   '</div></div>';
- }
- return '<div class="invoice-card" id="invoice-card-'+inv.id+'"><h3>Nota fiscal '+slot+' · <span class="status">'+(invoiceStatusLabels[inv.status]||'Aguardando pedido')+'</span></h3><form onsubmit="saveInvoice(event,'+inv.id+')"><div class="grid">'+
- '<div class="field"><label>Status</label><select name="status" '+disabled+' onchange="toggleInvoiceFields(this)">'+statusOptions.map(([k,v])=>'<option value="'+k+'" '+(inv.status===k?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'+
- '<div class="invoice-emission-fields '+(inv.status==='aguardando_pagamento'?'':'hidden')+'"><div class="grid">'+
- '<div class="field"><label>Data NF</label><input name="date" type="date" value="'+date+'" '+disabled+'></div>'+
- '<div class="field"><label>Nº NF</label><input name="number" value="'+esc(inv.number||'')+'" '+disabled+'></div>'+
- '<div class="field"><label>Valor NF (R$)</label><input name="gross" type="number" min="0" step=".01" value="'+gross+'" '+disabled+'></div>'+
- '<div class="field"><label>Imposto NF (%)</label><input name="taxRate" type="number" min="0" max="100" step=".0001" value="'+tax+'" '+disabled+'></div>'+
- '<div class="field"><label>Valor NF líquido</label><div class="invoice-net">'+net+'</div></div></div></div>'+
- (inv.paid?'<p class="status">Recebida em '+formatDate(inv.receivedAt)+'</p>':'<div class="form-actions"><button type="submit">Salvar nota</button>'+(slot===1?'<span class="muted">Nota obrigatória da venda</span>':'<button type="button" class="invoice-delete-button" onclick="deleteInvoice('+inv.id+','+slot+')">Excluir nota</button>')+'</div>')+'</form>'+
- (!inv.paid&&inv.status==='aguardando_pagamento'&&inv.date&&inv.number&&inv.gross!=null&&inv.taxRate!=null?'<form class="form-actions" onsubmit="markInvoicePaid(event,'+inv.id+')"><div class="field"><label>Data de recebimento</label><input name="receivedAt" type="date"></div><button type="submit" class="confirm-payment-button">Confirmar pagamento da construtora</button></form>':'')+
- payouts+'</div>';
+ const statusOptions=inv.paid
+  ?[[inv.status,invoiceStatusLabels[inv.status]||inv.status]]
+  :Object.entries(invoiceStatusLabels).filter(([key])=>statusOrder.indexOf(key)>=currentIndex&&statusOrder.indexOf(key)<=Math.min(currentIndex+1,2));
+ const payouts=inv.paid
+  ?'<section class="invoice-payout-view"><h4>Confirmação dos repasses</h4><div class="invoice-payout-actions">'+
+    payoutButton(inv,'broker','Corretor')+
+    (sale.agency_broker_id?payoutButton(inv,'agency','Agenciador'):'')+
+    payoutButton(inv,'manager','Gerente')+
+    payoutButton(inv,'director','Diretor')+
+   '</div></section>'
+  :'';
+ return '<article class="invoice-note" id="invoice-card-'+inv.id+'">'+
+  '<header><div><span>Nota '+slot+'</span><small>'+esc(invoiceStatusLabels[inv.status]||'Aguardando pedido')+'</small></div>'+(inv.number?'<strong>NF '+esc(inv.number)+'</strong>':'')+'</header>'+
+  '<form onsubmit="saveInvoice(event,'+inv.id+')">'+
+   '<div class="invoice-note-status"><label>Status<select name="status" '+disabled+' onchange="toggleInvoiceFields(this)">'+statusOptions.map(([key,label])=>'<option value="'+key+'" '+(inv.status===key?'selected':'')+'>'+label+'</option>').join('')+'</select></label></div>'+
+   '<div class="invoice-emission-fields '+(inv.status==='aguardando_pagamento'?'':'hidden')+'">'+
+    '<label>Data NF<input name="date" type="date" value="'+date+'" '+disabled+'></label>'+
+    '<label>Nº NF<input name="number" value="'+esc(inv.number||'')+'" '+disabled+'></label>'+
+    '<label>Valor NF (R$)<input name="gross" type="number" min="0" step=".01" value="'+gross+'" '+disabled+'></label>'+
+    '<label>Imposto NF (%)<input name="taxRate" type="number" min="0" max="100" step=".0001" value="'+tax+'" '+disabled+'></label>'+
+    '<div class="invoice-net-view"><span>Valor líquido</span><strong>'+net+'</strong></div>'+
+   '</div>'+
+   (inv.paid
+    ?'<p class="invoice-paid-date">Recebida em '+formatDate(inv.receivedAt)+'</p>'
+    :'<footer class="invoice-note-actions"><button type="submit">Salvar nota</button>'+ (slot===2?'<button type="button" class="invoice-delete-button" onclick="deleteInvoice('+inv.id+','+slot+')">Excluir nota</button>':'')+'</footer>')+
+  '</form>'+
+  (!inv.paid&&inv.status==='aguardando_pagamento'&&inv.date&&inv.number&&inv.gross!=null&&inv.taxRate!=null
+   ?'<form class="invoice-payment-confirmation" onsubmit="markInvoicePaid(event,'+inv.id+')"><label>Data de recebimento<input name="receivedAt" type="date"></label><button type="submit" class="confirm-payment-button">Confirmar recebimento</button></form>'
+   :'')+payouts+
+ '</article>';
 }
 function showInvoiceStatusFeedback(message, isError=false){
  let toast=document.getElementById('invoice-status-feedback');
@@ -213,18 +228,13 @@ async function loadInvoiceControl(force=true){try{
  if(force||!salesLoaded){sales=await api('sales.list');salesLoaded=true}
  renderInvoiceFilters();
  const dateFrom=$('#invoiceDateFrom')?.value||'',dateTo=$('#invoiceDateTo')?.value||'';
- 
  const rows=sales.filter(s=>multiMatches('invoiceBrokerage',s.brokerage_id)&&(!dateFrom||String(s.signature_date||'').slice(0,10)>=dateFrom)&&(!dateTo||String(s.signature_date||'').slice(0,10)<=dateTo)&&multiMatches('invoiceBuilder',s.builder_id)&&multiMatches('invoiceBroker',s.broker_id));
  const sortMode=$('#invoiceSortOrder')?.value||'sales';
  const dateValue=v=>v?String(v).slice(0,10):'';
  const all=rows.flatMap(s=>(s.invoices||[]).map(i=>({...i,sale:s})));
  const count=status=>all.filter(i=>i.status===status).length;
  $('#invoiceSummary').innerHTML=Object.entries(invoiceStatusLabels).map(([status,label])=>'<button type="button" class="card invoice-status-filter '+(invoiceStatusFilter===status?'active':'')+'" aria-pressed="'+(invoiceStatusFilter===status)+'" onclick="selectInvoiceStatus(\''+status+'\')"><small>'+label+'</small><b>'+count(status)+'</b></button>').join('')+(invoiceStatusFilter!=='all'?'<button type="button" class="secondary" onclick="selectInvoiceStatus(\'all\')">Limpar filtro de status</button>':'');
-
- // A venda é sempre a unidade de agrupamento: as duas notas compartilham a mesma linha.
- // A ordenação por emissão altera a ordem das vendas, não separa as notas.
  const list=$('#invoiceControlList');
- list.classList.remove('invoice-issued-list');
  let visibleRows=rows.filter(s=>invoiceStatusFilter==='all'||(s.invoices||[]).some(i=>i.status===invoiceStatusFilter));
  if(sortMode==='invoices'){
    const issued=all.filter(i=>(i.number||i.date)&&(invoiceStatusFilter==='all'||i.status===invoiceStatusFilter)).sort((a,b)=>dateValue(b.date).localeCompare(dateValue(a.date))||String(b.number||'').localeCompare(String(a.number||''),'pt-BR',{numeric:true})||Number(b.id)-Number(a.id));
@@ -234,17 +244,23 @@ async function loadInvoiceControl(force=true){try{
  }else{
    visibleRows.sort((a,b)=>dateValue(b.signature_date).localeCompare(dateValue(a.signature_date)));
  }
-
  list.innerHTML=visibleRows.map(s=>{
    const expanded=focus&&Number(focus.saleId)===Number(s.id);
-   const cardForSlot=slot=>{
-     const matches=invoiceStatusFilter==='all'||(s.invoices||[]).some(i=>Number(i.slot)===slot&&i.status===invoiceStatusFilter);
-     return matches?invoiceCard(s,slot):'<div class="invoice-card"><h3>Nota fiscal '+slot+'</h3><p class="muted">Não corresponde ao filtro de status.</p></div>';
-   };
-   return '<details class="panel nf-sale" id="invoice-sale-'+s.id+'" '+(expanded?'open':'')+'>'+
-     '<summary class="invoice-sale-summary"><div class="invoice-sale-heading"><div><h2>'+esc(s.client_name)+'</h2><span class="muted">'+esc(s.brokerage_name)+' · '+esc(s.builder_name||'Construtora não informada')+' · '+esc(s.development)+'</span></div><span class="invoice-sale-meta"><span class="status">'+(s.invoices||[]).length+'/2 notas cadastradas</span><span class="invoice-sale-chevron">⌄</span></span></div></summary>'+
-     '<div class="nf-pair"><div class="nf-invoice" data-slot="1">'+cardForSlot(1)+'</div><div class="nf-invoice" data-slot="2">'+cardForSlot(2)+'</div></div></details>';
- }).join('')||'<p class="muted">Nenhuma venda encontrada para os filtros selecionados.</p>';
+   const note1=(s.invoices||[]).find(i=>Number(i.slot)===1);
+   const note2=(s.invoices||[]).find(i=>Number(i.slot)===2);
+   const show1=invoiceStatusFilter==='all'||note1?.status===invoiceStatusFilter;
+   const show2=invoiceStatusFilter==='all'||note2?.status===invoiceStatusFilter;
+   return '<section class="invoice-sale-view" id="invoice-sale-'+s.id+'">'+
+     '<header class="invoice-sale-header">'+
+      '<div><h2>'+esc(s.client_name)+'</h2><p>'+esc(s.brokerage_name)+' · '+esc(s.builder_name||'Construtora não informada')+'</p><p>'+esc(s.development)+'</p></div>'+
+      '<span>'+ (s.invoices||[]).length+'/2 notas cadastradas</span>'+
+     '</header>'+
+     '<div class="invoice-notes-grid">'+
+      (show1?'<div class="invoice-note-slot">'+invoiceNoteView(s,1)+'</div>':'')+
+      (show2?'<div class="invoice-note-slot">'+invoiceNoteView(s,2)+'</div>':'')+
+     '</div>'+
+    '</section>';
+ }).join('')||'<p class="invoice-empty muted">Nenhuma venda encontrada para os filtros selecionados.</p>';
  if(focus){const target=focus.invoiceId?document.getElementById('invoice-card-'+focus.invoiceId):document.getElementById('invoice-sale-'+focus.saleId);if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.classList.add('invoice-focus-highlight')}invoiceFocus=null}
  }catch(e){$('#invoiceControlList').textContent=e.message}}
 async function loadHome(force=true){try{if(force||!salesLoaded){sales=await api('sales.list');salesLoaded=true}renderHomeBrokerageFilters();const dateFrom=$('#homeDateFrom')?.value||'',dateTo=$('#homeDateTo')?.value||'';const filtered=sales.filter(s=>multiMatches('homeBrokerage',s.brokerage_id)&&(!dateFrom||String(s.signature_date||'').slice(0,10)>=dateFrom)&&(!dateTo||String(s.signature_date||'').slice(0,10)<=dateTo)&&multiMatches('homeBuilder',s.builder_id)&&multiMatches('homeBroker',s.broker_id));const invoices=filtered.flatMap(s=>(s.invoices||[]));const gross=filtered.reduce((sum,s)=>sum+Number(s.gross_commission_override??(Number(s.gvv||0)*Number(s.commission_rate||0)/100)),0);const net=filtered.reduce((sum,s)=>sum+Number(s.gross_commission_override??(Number(s.gvv||0)*Number(s.commission_rate||0)/100))*(1-Number(s.expected_tax_rate||0)/100),0);const paid=invoices.filter(i=>i.paid);const pending=invoices.filter(i=>!i.paid&&i.date);const summary={sales_count:filtered.length,gross_expected:gross,net_expected:net,paid_gross:paid.reduce((sum,i)=>sum+Number(i.gross||0),0),paid_net:paid.reduce((sum,i)=>sum+Number(i.net||0),0),pending_invoices:pending.length};const items=[['Vendas cadastradas',summary.sales_count],['Comissão bruta prevista',money(summary.gross_expected)],['Comissão líquida prevista',money(summary.net_expected)],['Notas aguardando pagamento',summary.pending_invoices],['Total bruto recebido',money(summary.paid_gross)],['Total líquido recebido',money(summary.paid_net)]];$('#summary').innerHTML=items.map(([a,b])=>'<div class="card"><small>'+a+'</small><b>'+b+'</b></div>').join('');$('#recent').innerHTML=filtered.slice(0,5).map(s=>'<p>'+esc(s.client_name)+' <span class="muted">· '+esc(s.brokerage_name)+' · '+money(s.gvv)+'</span></p>').join('')||'Nenhuma venda encontrada para os filtros selecionados.'}catch(e){$('#recent').textContent=e.message;console.error(e)}}
