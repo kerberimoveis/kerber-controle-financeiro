@@ -28,6 +28,23 @@ test('o agenciador é carregado, salvo, atualizado e exibido na venda', () => {
   assert.match(api, /ab\.name AS agency_broker_name/);
 });
 
+test('agenciador é incluído nos repasses, no status final e no fluxo de adiantamentos', () => {
+  assert.match(api, /agency_broker_id IS NULL OR i\.agency_paid_at IS NOT NULL/);
+  assert.match(api, /agency_payout_rate/);
+  assert.match(api, /agency_payout_amount/);
+  assert.match(api, /agency_paid_at/);
+  assert.match(api, /recipient === "agency"/);
+  assert.match(api, /WHERE role='broker' AND broker_id=\$\{current\.agency_broker_id\}/);
+  assert.match(api, /Number\(p\[0\]\.broker_id\)!==Number\(inv\[0\]\.agency_broker_id\)/);
+  assert.match(js, /role==='agency'\?payment\.agency_broker_id:payment\.broker_id/);
+  assert.match(js, /Number\(p\.broker_id\)===Number\(i\.agency_broker_id\)/);
+});
+
+test('não permite agenciador sem corretor responsável nem o mesmo cadastro nos dois papéis', () => {
+  assert.equal((api.match(/Selecione o corretor responsável antes de informar um agenciador/g) || []).length, 2);
+  assert.equal((api.match(/O agenciador deve ser diferente do corretor responsável/g) || []).length, 2);
+});
+
 test('backend reforça validações de negócio também fora da interface', () => {
   assert.equal((api.match(/validSignatureDate\(x\.signatureDate\)/g) || []).length, 2);
   assert.equal((api.match(/numeric\(x\.commissionRate, "Percentual de comissão", 0, 100\)/g) || []).length, 2);
