@@ -406,7 +406,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       const total=Math.round((principal*(1+rate/100)+Number.EPSILON)*100)/100;
       const note=String(body.note||"").slice(0,500);
       const id=await db.begin(async tx=>{
-        const p=await tx`SELECT * FROM financeiro.payout_people WHERE id=${personId}`;
+        const p=await tx`SELECT * FROM financeiro.payout_people WHERE id=${personId} FOR UPDATE`;
         if(!p.length) throw new HttpError(404,"Beneficiário não encontrado.");
         if(invoiceId){
           const inv=await tx`SELECT i.id,s.broker_id,s.brokerage_id FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id WHERE i.id=${invoiceId} AND NOT i.paid AND i.invoice_number IS NOT NULL AND i.status IN ('aguardando_pagamento','nota_emitida') FOR UPDATE OF i`;
