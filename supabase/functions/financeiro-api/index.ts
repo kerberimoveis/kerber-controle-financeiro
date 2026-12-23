@@ -183,7 +183,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
 
     case "sales.update": {
       const id = positiveId(body.saleId); const x = body.sale || {};
-      if (!validDate(x.signatureDate)) throw new HttpError(400, "Informe uma data de assinatura válida.");
+      if (!validSignatureDate(x.signatureDate)) throw new HttpError(400, "A data de assinatura deve ser hoje ou anterior.");
       const brokerageId = positiveId(x.brokerageId); const brokerId = x.brokerId ? positiveId(x.brokerId) : null; const agencyBrokerId = x.agencyBrokerId ? positiveId(x.agencyBrokerId) : null; const builderId = x.builderId ? positiveId(x.builderId) : null;
       const clientName = String(x.clientName || "").trim(); const development = String(x.development || "").trim();
       if (!clientName || !development) throw new HttpError(400, "Cliente e empreendimento são obrigatórios.");
