@@ -8,7 +8,8 @@ function parseSaleNumber(value) {
 function formatSaleField(input) {
   const n = parseSaleNumber(input.value);
   if (!Number.isFinite(n)) return;
-  input.value = input.dataset.saleFormat === 'brl'
+  const format = input.dataset.saleFormat || input.dataset.invoiceFormat;
+  input.value = format === 'brl'
     ? n.toLocaleString('pt-BR', {style:'currency', currency:'BRL'})
     : n.toLocaleString('pt-BR', {maximumFractionDigits:4}) + '%';
 }
@@ -16,6 +17,30 @@ function setupSaleNumberFields() {
   document.querySelectorAll('#saleForm [data-sale-format]').forEach(input => {
     if (input.dataset.saleFormat === 'brl') {
       // Keep the amount in cents while typing, including the decimal separator.
+      const currencyMask = () => {
+        const digits = input.value.replace(/\D/g, '');
+        if (!digits) { input.value = ''; return; }
+        const cents = Number(digits);
+        if (!Number.isSafeInteger(cents)) return;
+        input.value = (cents / 100).toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+        input.setSelectionRange(input.value.length, input.value.length);
+      };
+      input.addEventListener('input', () => { input.setCustomValidity(''); currencyMask(); });
+      input.addEventListener('blur', () => formatSaleField(input));
+      return;
+    }
+    input.addEventListener('focus', () => {
+      const n = parseSaleNumber(input.value);
+      if (Number.isFinite(n)) input.value = String(n).replace('.', ',');
+    });
+    input.addEventListener('blur', () => formatSaleField(input));
+    input.addEventListener('input', () => input.setCustomValidity(''));
+  });
+}
+
+function setupInvoiceNumberFields(root=document) {
+  root.querySelectorAll('[data-invoice-format]').forEach(input => {
+    if (input.dataset.invoiceFormat === 'brl') {
       const currencyMask = () => {
         const digits = input.value.replace(/\D/g, '');
         if (!digits) { input.value = ''; return; }
@@ -97,8 +122,10 @@ function invoiceNoteView(sale,slot){
  }
  const disabled=inv.paid?'disabled':'';
  const date=inv.date?String(inv.date).slice(0,10):'';
- const gross=inv.gross??'';
- const tax=inv.taxRate??'';
+ const grossValue=Number(inv.gross);
+ const taxValue=Number(inv.taxRate);
+ const gross=Number.isFinite(grossValue)&&inv.gross!=null?grossValue.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'';
+ const tax=Number.isFinite(taxValue)&&inv.taxRate!=null?taxValue.toLocaleString('pt-BR',{maximumFractionDigits:4})+'%':'';
  const net=inv.net==null?'—':money(inv.net);
  const statusOrder=['aguardando_pedido','aguardando_emissao','aguardando_pagamento'];
  const currentIndex=statusOrder.indexOf(inv.status);
@@ -120,8 +147,8 @@ function invoiceNoteView(sale,slot){
    '<div class="invoice-emission-fields '+(inv.status==='aguardando_pagamento'?'':'hidden')+'">'+
     '<label>Data NF<input name="date" type="date" value="'+date+'" '+disabled+'></label>'+
     '<label>Nº NF<input name="number" value="'+esc(inv.number||'')+'" '+disabled+'></label>'+
-    '<label>Valor NF (R$)<input name="gross" type="number" min="0" step=".01" value="'+gross+'" '+disabled+'></label>'+
-    '<label>Imposto NF (%)<input name="taxRate" type="number" min="0" max="100" step=".0001" value="'+tax+'" '+disabled+'></label>'+
+    '<label>Valor NF (R$)<input name="gross" type="text" inputmode="decimal" data-invoice-format="brl" placeholder="R$ 0,00" value="'+gross+'" '+disabled+'></label>'+
+    '<label>Imposto NF (%)<input name="taxRate" type="text" inputmode="decimal" data-invoice-format="percent" placeholder="0%" value="'+tax+'" '+disabled+'></label>'+
     '<div class="invoice-net-view"><span>Valor líquido</span><strong>'+net+'</strong></div>'+
    '</div>'+
    (inv.paid
@@ -185,6 +212,17 @@ async function refreshInvoiceViews(saleId){
 async function saveInvoice(event,id){
  event.preventDefault();if(invoicePending.has(id))return;
  const f=Object.fromEntries(new FormData(event.target));
+ for(const [name,format] of [['gross','brl'],['taxRate','percent']]){
+  const field=event.target.elements[name];
+  if(!field)continue;
+  const n=parseSaleNumber(field.value);
+  if(field.value.trim()&&(!Number.isFinite(n)||n<0||(format==='percent'&&n>100))){
+   field.setCustomValidity(format==='percent'?'Informe um imposto entre 0 e 100%.':'Informe um valor válido em reais.');
+   field.reportValidity();
+   return;
+  }
+  f[name]=field.value.trim()?n:'';
+ }
  const statusChanged=event.target.elements.status?.dataset.statusChanged==='true';
  const saleId=sales.find(s=>(s.invoices||[]).some(i=>Number(i.id)===Number(id)))?.id;
  invoicePending.add(id);invoiceActionBusy(id,true,'Salvando nota…');
@@ -261,6 +299,7 @@ async function loadInvoiceControl(force=true){try{
      '</div>'+
     '</section>';
  }).join('')||'<p class="invoice-empty muted">Nenhuma venda encontrada para os filtros selecionados.</p>';
+ setupInvoiceNumberFields($('#invoiceControlList'));
  if(focus){const target=focus.invoiceId?document.getElementById('invoice-card-'+focus.invoiceId):document.getElementById('invoice-sale-'+focus.saleId);if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.classList.add('invoice-focus-highlight')}invoiceFocus=null}
  }catch(e){$('#invoiceControlList').textContent=e.message}}
 async function loadHome(force=true){try{if(force||!salesLoaded){sales=await api('sales.list');salesLoaded=true}renderHomeBrokerageFilters();const dateFrom=$('#homeDateFrom')?.value||'',dateTo=$('#homeDateTo')?.value||'';const filtered=sales.filter(s=>multiMatches('homeBrokerage',s.brokerage_id)&&(!dateFrom||String(s.signature_date||'').slice(0,10)>=dateFrom)&&(!dateTo||String(s.signature_date||'').slice(0,10)<=dateTo)&&multiMatches('homeBuilder',s.builder_id)&&multiMatches('homeBroker',s.broker_id));const invoices=filtered.flatMap(s=>(s.invoices||[]));const gross=filtered.reduce((sum,s)=>sum+Number(s.gross_commission_override??(Number(s.gvv||0)*Number(s.commission_rate||0)/100)),0);const net=filtered.reduce((sum,s)=>sum+Number(s.gross_commission_override??(Number(s.gvv||0)*Number(s.commission_rate||0)/100))*(1-Number(s.expected_tax_rate||0)/100),0);const paid=invoices.filter(i=>i.paid);const pending=invoices.filter(i=>!i.paid&&i.date);const summary={sales_count:filtered.length,gross_expected:gross,net_expected:net,paid_gross:paid.reduce((sum,i)=>sum+Number(i.gross||0),0),paid_net:paid.reduce((sum,i)=>sum+Number(i.net||0),0),pending_invoices:pending.length};const items=[['Vendas cadastradas',summary.sales_count],['Comissão bruta prevista',money(summary.gross_expected)],['Comissão líquida prevista',money(summary.net_expected)],['Notas aguardando pagamento',summary.pending_invoices],['Total bruto recebido',money(summary.paid_gross)],['Total líquido recebido',money(summary.paid_net)]];$('#summary').innerHTML=items.map(([a,b])=>'<div class="card"><small>'+a+'</small><b>'+b+'</b></div>').join('');$('#recent').innerHTML=filtered.slice(0,5).map(s=>'<p>'+esc(s.client_name)+' <span class="muted">· '+esc(s.brokerage_name)+' · '+money(s.gvv)+'</span></p>').join('')||'Nenhuma venda encontrada para os filtros selecionados.'}catch(e){$('#recent').textContent=e.message;console.error(e)}}

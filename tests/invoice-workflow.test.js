@@ -44,3 +44,12 @@ test('rejeita valor bruto ou imposto inválidos', () => {
   assert.match(validateInvoiceUpdate({status:INVOICE_STATUSES.AWAITING_ORDER,gross:-1}), /Valor da nota inválido/);
   assert.match(validateInvoiceUpdate({status:INVOICE_STATUSES.AWAITING_ORDER,taxRate:101}), /Imposto deve estar entre/);
 });
+
+test('usa máscara de moeda e porcentagem nos campos da nota', () => {
+  const js = fs.readFileSync(new URL('../public/assets/js/app.js', import.meta.url), 'utf8');
+  assert.match(js, /data-invoice-format="brl"/);
+  assert.match(js, /data-invoice-format="percent"/);
+  assert.match(js, /function setupInvoiceNumberFields/);
+  assert.match(js, /style:'currency', currency:'BRL'/);
+  assert.match(js, /Informe um imposto entre 0 e 100%/);
+});
