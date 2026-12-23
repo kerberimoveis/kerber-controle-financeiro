@@ -756,7 +756,7 @@ main{ width:100%; max-width:none!important; }
 .invoice-payment-confirmation button{white-space:nowrap}
 .payments-list{display:grid;gap:14px;margin-top:16px}
 .payment-invoice-card{padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
-.payment-invoice-card>header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.payment-invoice-card>header{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .payment-invoice-card>header h2{margin:0 0 5px;font-size:17px}
 .payment-invoice-card>header p{margin:0;color:var(--muted);font-size:13px}
 .payment-invoice-card>header strong{color:var(--gold);white-space:nowrap}
