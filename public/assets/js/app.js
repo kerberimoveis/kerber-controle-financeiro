@@ -133,7 +133,8 @@ function invoiceNoteView(sale,slot){
    '<header><div><span>Nota '+slot+'</span><small>Ainda não cadastrada</small></div></header>'+
    '<button type="button" onclick="createInvoice('+sale.id+','+slot+')">Adicionar nota '+slot+'</button></article>';
  }
- const disabled=inv.paid?'disabled':'';
+ const locked=inv.paid||inv.status==='aguardando_pagamento';
+ const disabled=locked?'disabled':'';
  const date=inv.date?String(inv.date).slice(0,10):'';
  const grossValue=Number(inv.gross);
  const taxValue=Number(inv.taxRate??settingsCache.invoice_default_tax_rate??settingsCache.default_tax_rate??0);
@@ -151,7 +152,7 @@ function invoiceNoteView(sale,slot){
    '<div class="invoice-note-status"><label>Status<select name="status" data-saved-status="'+inv.status+'" '+disabled+' onchange="saveInvoiceStatus(this)">'+statusOptions.map(([key,label])=>'<option value="'+key+'" '+(inv.status===key?'selected':'')+'>'+label+'</option>').join('')+'</select></label><div class="invoice-status-save-feedback" aria-live="polite"></div></div>'+
    '<div class="invoice-emission-fields '+(['aguardando_pagamento'].includes(inv.status)?'':'hidden')+'">'+
     '<label>Data NF<input name="date" type="date" value="'+date+'" '+disabled+' onchange="retryInvoiceStatus(this.form)"></label>'+
-    '<label>Nº NF<input name="number" value="'+esc(inv.number||'')+'" '+disabled+' onchange="retryInvoiceStatus(this.form)"></label>'+
+    '<label>Nº NF<input name="number" type="text" inputmode="numeric" pattern="[0-9]+" title="Informe apenas números" oninput="this.value=this.value.replace(/[^0-9]/g,\'\')" value="'+esc(inv.number||'')+'" '+disabled+' onchange="retryInvoiceStatus(this.form)"></label>'+
     '<label>Valor NF (R$)<input name="gross" type="text" inputmode="decimal" data-invoice-format="brl" placeholder="R$ 0,00" value="'+gross+'" '+disabled+' onchange="retryInvoiceStatus(this.form)"></label>'+
     '<label>Imposto NF (%)<input name="taxRate" type="text" inputmode="decimal" data-invoice-format="percent" placeholder="0%" value="'+tax+'" '+disabled+' onchange="retryInvoiceStatus(this.form)"></label>'+
     '<div class="invoice-net-view"><span>Valor líquido</span><strong>'+net+'</strong></div>'+
@@ -161,7 +162,7 @@ function invoiceNoteView(sale,slot){
       (inv.status==='aguardando_repasse'
        ?'<button type="button" class="invoice-payment-link" onclick="openPaymentInvoice('+inv.id+')">Ir para esta nota em Pagamentos</button>'
        :'')+'</div>'
-    :'<footer class="invoice-note-actions"><button type="submit">Salvar nota</button>'+ (slot===2?'<button type="button" class="invoice-delete-button" onclick="deleteInvoice('+inv.id+','+slot+')">Excluir nota</button>':'')+'</footer>')+
+    :locked?'<p class="muted">Nota salva. Dados bloqueados para edição.</p>':'<footer class="invoice-note-actions"><button type="submit">Salvar nota</button>'+ (slot===2?'<button type="button" class="invoice-delete-button" onclick="deleteInvoice('+inv.id+','+slot+')">Excluir nota</button>':'')+'</footer>')+
   '</form>'+
   (!inv.paid&&inv.status==='aguardando_pagamento'&&inv.date&&inv.number&&inv.gross!=null&&inv.taxRate!=null
    ?'<form class="invoice-payment-confirmation" onsubmit="markInvoicePaid(event,'+inv.id+')"><label>Data de recebimento<input name="receivedAt" type="date"></label><button type="submit" class="confirm-payment-button">Confirmar recebimento</button></form>'
@@ -414,7 +415,8 @@ async function loadInvoiceControl(force=true){try{
  if(force||!salesLoaded){sales=await api('sales.list');salesLoaded=true}
  renderInvoiceFilters();
  const dateFrom=$('#invoiceDateFrom')?.value||'',dateTo=$('#invoiceDateTo')?.value||'';
- const rows=sales.filter(s=>multiMatches('invoiceBrokerage',s.brokerage_id)&&(!dateFrom||String(s.signature_date||'').slice(0,10)>=dateFrom)&&(!dateTo||String(s.signature_date||'').slice(0,10)<=dateTo)&&multiMatches('invoiceBuilder',s.builder_id)&&multiMatches('invoiceBroker',s.broker_id));
+ const search=($('#invoiceSearch')?.value||'').trim().toLocaleLowerCase('pt-BR');
+ const rows=sales.filter(s=>(!search||String(s.client_name||'').toLocaleLowerCase('pt-BR').includes(search)||(s.invoices||[]).some(i=>String(i.number||'').includes(search)))&&multiMatches('invoiceBrokerage',s.brokerage_id)&&(!dateFrom||String(s.signature_date||'').slice(0,10)>=dateFrom)&&(!dateTo||String(s.signature_date||'').slice(0,10)<=dateTo)&&multiMatches('invoiceBuilder',s.builder_id)&&multiMatches('invoiceBroker',s.broker_id));
  const sortMode=$('#invoiceSortOrder')?.value||'sales';
  const dateValue=v=>v?String(v).slice(0,10):'';
  const all=rows.flatMap(s=>(s.invoices||[]).map(i=>({...i,sale:s})));
