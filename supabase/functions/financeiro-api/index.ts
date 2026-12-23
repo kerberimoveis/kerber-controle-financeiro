@@ -245,21 +245,38 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         if (!rows.length) throw new HttpError(404, "Venda não encontrada.");
         const sale = rows[0];
         const invoices = await tx`SELECT id, invoice_slot, paid FROM financeiro.invoices WHERE sale_id = ${id} ORDER BY invoice_slot FOR UPDATE`;
-        if (invoices.some((invoice: any) => invoice.paid)) throw new HttpError(409, "Esta venda possui nota recebida e não pode ser excluída. Preserve o histórico financeiro.");
         const invoiceIds = invoices.map((invoice: any) => Number(invoice.id));
+
+        // MODO DE TESTES TEMPORÁRIO: a exclusão remove também os adiantamentos,
+        // descontos e dados de repasse armazenados nas notas vinculadas.
+        // Reabilitar a proteção quando o usuário encerrar os testes.
+        let deletedDeductions: any[] = [];
+        let deletedAdvances: any[] = [];
         if (invoiceIds.length) {
-          const linkedAdvances = await tx`SELECT id FROM financeiro.advances WHERE invoice_id = ANY(${invoiceIds}) LIMIT 1`;
-          const linkedDeductions = await tx`SELECT id FROM financeiro.advance_deductions WHERE invoice_id = ANY(${invoiceIds}) LIMIT 1`;
-          if (linkedAdvances.length || linkedDeductions.length) throw new HttpError(409, "Esta venda possui adiantamento ou desconto vinculado. Não é possível excluir seu histórico financeiro.");
+          deletedDeductions = await tx`DELETE FROM financeiro.advance_deductions
+            WHERE invoice_id = ANY(${invoiceIds})
+               OR advance_id IN (SELECT id FROM financeiro.advances WHERE invoice_id = ANY(${invoiceIds}))
+            RETURNING id`;
+          deletedAdvances = await tx`DELETE FROM financeiro.advances
+            WHERE invoice_id = ANY(${invoiceIds}) RETURNING id`;
         }
+
         await tx`DELETE FROM financeiro.invoices WHERE sale_id = ${id}`;
         await tx`DELETE FROM financeiro.sales WHERE id = ${id}`;
         await audit(tx, admin.id, "delete", "sale", id, {
           clientName: sale.client_name,
           signatureDate: sale.signature_date,
+          temporaryTestMode: true,
           deletedInvoices: invoices.map((invoice: any) => ({ id: invoice.id, slot: invoice.invoice_slot, paid: invoice.paid })),
+          deletedAdvances: deletedAdvances.length,
+          deletedAdvanceDeductions: deletedDeductions.length,
         });
-        return { id, deletedInvoices: invoices.length };
+        return {
+          id,
+          deletedInvoices: invoices.length,
+          deletedAdvances: deletedAdvances.length,
+          deletedAdvanceDeductions: deletedDeductions.length,
+        };
       });
       return { ok: true, ...result };
     }
