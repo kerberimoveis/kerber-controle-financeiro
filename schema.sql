@@ -90,6 +90,15 @@ CREATE INDEX IF NOT EXISTS audit_log_created_idx ON audit_log(created_at DESC);
 
 ALTER TABLE invoices ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'aguardando_pedido' CHECK (status IN ('aguardando_pedido','pedido_recebido','nota_emitida','aguardando_pagamento','paga'));
 UPDATE invoices SET status = CASE WHEN paid THEN 'paga' ELSE 'aguardando_pagamento' END WHERE status = 'aguardando_pedido' AND (paid OR invoice_date IS NOT NULL);
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS broker_payout_rate NUMERIC(7,4) CHECK (broker_payout_rate >= 0 AND broker_payout_rate <= 100);
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS manager_payout_rate NUMERIC(7,4) CHECK (manager_payout_rate >= 0 AND manager_payout_rate <= 100);
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS director_payout_rate NUMERIC(7,4) CHECK (director_payout_rate >= 0 AND director_payout_rate <= 100);
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS broker_payout_amount NUMERIC(14,2) CHECK (broker_payout_amount >= 0);
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS manager_payout_amount NUMERIC(14,2) CHECK (manager_payout_amount >= 0);
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS director_payout_amount NUMERIC(14,2) CHECK (director_payout_amount >= 0);
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS broker_paid_at TIMESTAMPTZ;
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS manager_paid_at TIMESTAMPTZ;
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS director_paid_at TIMESTAMPTZ;
 
 -- Defense in depth: the finance schema is private and all its tables use RLS.
 ALTER TABLE administrators ENABLE ROW LEVEL SECURITY;

@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { calculatePayoutAmount, DEFAULT_PAYOUT_RATES } from '../supabase/functions/_shared/payments.js';
+
+test('calcula repasses sobre o valor líquido da nota', () => {
+  assert.equal(calculatePayoutAmount(9400, DEFAULT_PAYOUT_RATES.broker), 4230);
+  assert.equal(calculatePayoutAmount(9400, DEFAULT_PAYOUT_RATES.manager), 470);
+  assert.equal(calculatePayoutAmount(9400, DEFAULT_PAYOUT_RATES.director), 235);
+  assert.equal(calculatePayoutAmount(0.1, 50), 0.05);
+});
+
+test('rejeita valor líquido ou percentual de repasse inválidos', () => {
+  assert.throws(() => calculatePayoutAmount(-1, 45), /Valor líquido inválido/);
+  assert.throws(() => calculatePayoutAmount(100, -1), /Percentual de repasse/);
+  assert.throws(() => calculatePayoutAmount(100, 100.01), /Percentual de repasse/);
+});
+
+test('exibe notas recebidas na aba Pagamentos com percentuais ajustáveis', () => {
+  const html = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  const js = fs.readFileSync(new URL('../public/assets/js/app.js', import.meta.url), 'utf8');
+  const api = fs.readFileSync(new URL('../supabase/functions/financeiro-api/index.ts', import.meta.url), 'utf8');
+  const schema = fs.readFileSync(new URL('../schema.sql', import.meta.url), 'utf8');
+
+  assert.match(html, /id="tab-payments"/);
+  assert.match(html, /name="broker_payout_rate"/);
+  assert.match(html, /name="manager_payout_rate"/);
+  assert.match(html, /name="director_payout_rate"/);
+  assert.match(js, /async function loadPayments/);
+  assert.match(js, /oninput="updatePayoutAmount\(this\)"/);
+  assert.match(api, /case "payments\.list"/);
+  assert.match(api, /case "payments\.markPayout"/);
+  assert.match(schema, /broker_payout_amount/);
+  assert.match(schema, /manager_paid_at/);
+  assert.match(schema, /director_paid_at/);
+});
