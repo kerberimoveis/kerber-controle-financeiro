@@ -185,3 +185,22 @@ test('filtros clicáveis mantêm color coding consistente em todas as abas', () 
   assert.match(css, /\.filter-options-list \.filter-option\.selected/);
   assert.match(html, /filtros-color-coding-1/);
 });
+
+
+test('filtros de status das notas usam as cores correspondentes a cada etapa', () => {
+  assert.match(js, /invoice-status-\'+status/);
+  assert.match(css, /data-status="aguardando_pedido".*?#94a3b8/s);
+  assert.match(css, /data-status="pedido_recebido".*?#60a5fa/s);
+  assert.match(css, /data-status="aguardando_pagamento".*?#fbbf24/s);
+  assert.match(css, /data-status="aguardando_repasse".*?#c084fc/s);
+  assert.match(css, /data-status="finalizado".*?#4ade80/s);
+});
+
+test('resumo de pagamentos mostra quantidades aguardando repasse e finalizados', () => {
+  assert.match(js, /Aguardando repasse/);
+  assert.match(js, /Finalizados/);
+  assert.match(js, /awaitingPayoutCount=payments\.filter\(payment=>!paymentIsFinalized\(payment\)\)\.length/);
+  assert.match(js, /finalizedCount=payments\.length-awaitingPayoutCount/);
+  assert.doesNotMatch(js, /<small>Notas recebidas<\/small>/);
+  assert.doesNotMatch(js, /<small>Total líquido recebido<\/small>/);
+});
