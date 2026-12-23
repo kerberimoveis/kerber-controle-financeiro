@@ -60,10 +60,6 @@ th{font-size:12px;color:var(--gold);text-transform:uppercase}
 .editing-sales tbody tr{cursor:pointer;transition:background .15s ease}
 .editing-sales tbody tr:hover{background:rgba(198,160,74,.16)}
 .status{color:var(--gold);font-size:12px}
-.invoice-card{background:#111;border:1px solid #383838;border-radius:10px;padding:14px}
-.invoice-card h3{margin:0 0 12px;color:var(--gold);font-size:15px}
-.invoice-card .field input,.invoice-card .field select{padding:9px}
-.invoice-net{font-weight:700;color:var(--green)}
 details{margin-top:8px}
 details summary{cursor:pointer;color:var(--gold);padding:8px 0}
 .settings-section{margin-top:14px}
@@ -200,7 +196,6 @@ main{padding-left:16px;padding-right:16px}
 .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .sales-filter-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
 .table-wrap{max-width:100%}
-.invoice-card{padding:12px}
 
 
 }
@@ -257,7 +252,6 @@ main{padding-left:9px;padding-right:9px}
 .catalog-toolbar button,.sales-actions button{padding:9px 10px;font-size:12px}
 .field input,.field select,.settings-section textarea{min-height:42px;font-size:16px}
 .form-actions button{flex:1 1 100%;min-height:42px}
-.invoice-card{padding:11px}
 .delete-modal{padding:10px}
 .delete-modal-card{padding:17px}
 .delete-modal-actions{flex-wrap:wrap}
@@ -358,11 +352,6 @@ td{color:#e7e1d5}
 tbody tr:nth-child(even){background:rgba(255,255,255,.018)}
 tbody tr:hover{background:rgba(210,173,91,.07)}
 .status{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:99px;background:var(--gold-soft);border:1px solid var(--gold-border);font-weight:700}
-.invoice-card{
-  background:linear-gradient(155deg,#171717,#101010);
-  border:1px solid #403725;border-radius:12px;box-shadow:0 6px 18px #0003;
-}
-.invoice-card h3{font-weight:750;letter-spacing:.01em}
 .invoice-focus-highlight{border-color:var(--gold)!important;box-shadow:0 0 0 3px rgba(210,173,91,.16)!important}
 .settings-home{background:#111;border-color:#393022}
 .settings-menu-item{transition:background .16s,padding .16s}
@@ -442,16 +431,7 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
 .invoice-filter-controls{grid-template-columns:minmax(0,1fr)}
 
 }
-#invoiceControlList .invoice-card{padding:clamp(10px,1.5vw,16px);min-width:0;overflow-wrap:anywhere}
-#invoiceControlList .invoice-card form,#invoiceControlList .invoice-card .field,#invoiceControlList .invoice-card .invoice-emission-fields{min-width:0;max-width:100%}
-#invoiceControlList .invoice-card input,#invoiceControlList .invoice-card select{min-width:0;max-width:100%}
-#invoiceControlList .invoice-card .form-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-#invoiceControlList .invoice-card .form-actions button{flex:1 1 130px;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
-#invoiceControlList .invoice-card .form-actions .muted{flex:1 1 100%}
-#invoiceControlList .invoice-card>button{width:100%;white-space:normal}
 @media(max-width:520px){
-#invoiceControlList .invoice-card .form-actions{align-items:stretch}
-#invoiceControlList .invoice-card .form-actions button{flex:1 1 100%;min-height:42px}
 
 
 }
@@ -481,9 +461,6 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
 .sales-filter-controls .field,.invoice-filter-controls .field{min-width:0;gap:6px}
 .sales-filter-controls label,.invoice-filter-controls label{font-size:12px;color:var(--muted)}
 .sales-filter-controls input,.sales-filter-controls select,.invoice-filter-controls input,.invoice-filter-controls select{min-width:0;box-sizing:border-box}
-.invoice-card .field{min-width:0}
-.invoice-card .form-actions{display:flex;flex-wrap:wrap;gap:8px}
-.invoice-card .form-actions button{white-space:normal;overflow-wrap:anywhere}
 .field{min-width:0}
 .field input,.field select,.settings-section textarea{box-sizing:border-box;min-width:0;max-width:100%}
 .settings-section .settings-menu-item:focus-visible,.side-nav button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
@@ -525,8 +502,6 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
 .invoice-status-feedback{right:16px;bottom:16px;}
 
 }
-#invoiceControlList .invoice-card .field,#invoiceControlList .invoice-card form{min-width:0}
-#invoiceControlList .invoice-card input,#invoiceControlList .invoice-card select{width:100%;min-width:0}
 .invoice-status-feedback.error{ background:#7f1d1d; border-color:#f87171; color:#fff; }
 html{ overflow-x:clip; }
 body{ overflow-x:clip; }
