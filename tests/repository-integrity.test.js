@@ -71,11 +71,15 @@ test('serializa a criação de adiantamento com os repasses do mesmo beneficiár
   assert.match(api.slice(start, end), /SELECT \* FROM financeiro\.payout_people WHERE id=\$\{personId\} FOR UPDATE/);
 });
 
-test('remoção de vendas protege notas recebidas e adiantamentos já vinculados', () => {
+test('remoção de vendas permite excluir notas recebidas e limpa repasses e adiantamentos vinculados durante testes', () => {
   const deletion = api.slice(api.indexOf('case "sales.delete"'), api.indexOf('case "sales.setCefSigned"'));
-  assert.match(deletion, /invoice\.paid/);
-  assert.match(deletion, /financeiro\.advances/);
-  assert.match(deletion, /financeiro\.advance_deductions/);
+  assert.doesNotMatch(deletion, /invoice\.paid\)\s*throw/);
+  assert.doesNotMatch(deletion, /Não é possível excluir seu histórico financeiro/);
+  assert.match(deletion, /DELETE FROM financeiro\.advance_deductions/);
+  assert.match(deletion, /DELETE FROM financeiro\.advances/);
+  assert.match(deletion, /DELETE FROM financeiro\.invoices WHERE sale_id/);
+  assert.match(deletion, /temporaryTestMode: true/);
+  assert.match(js, /Proteção temporariamente desabilitada para testes/);
 });
 
 test('CSS de botão de salvar nota e regra de cor existem para estados persistidos', () => {
