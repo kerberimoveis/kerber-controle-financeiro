@@ -440,7 +440,7 @@ async function loadInvoiceControl(force=true){try{
    const expanded=focused||expandedInvoiceSales.has(viewKey);
    const note1=(s.invoices||[]).find(i=>Number(i.slot)===1);
    const note2=(s.invoices||[]).find(i=>Number(i.slot)===2);
-   const slots=[note1,note2].filter(note=>note&&(invoiceStatusFilter==='all'||note.status===invoiceStatusFilter)).map(note=>Number(note.slot));
+   const slots=[1,2]; // Exibe também a posição disponível para adicionar a segunda nota.
    return renderInvoiceSale(s,slots,viewKey,expanded);
   }).join('')||'<p class="invoice-empty muted">Nenhuma venda encontrada para os filtros selecionados.</p>';
  }
