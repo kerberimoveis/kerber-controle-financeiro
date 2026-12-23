@@ -392,11 +392,14 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
     case "advances.list": {
       const [people, advances, invoices, settingRows] = await Promise.all([
         db`SELECT p.*, b.name AS brokerage_name FROM financeiro.payout_people p LEFT JOIN financeiro.brokerages b ON b.id=p.brokerage_id ORDER BY p.role,b.name,p.name`,
-        db`SELECT a.*, p.name AS person_name,p.role, i.invoice_number,
+        db`SELECT a.*, p.name AS person_name,p.role,p.brokerage_id,b.name AS brokerage_name,
+          i.invoice_number,s.client_name,i.invoice_date,
           coalesce((SELECT sum(d.amount) FROM financeiro.advance_deductions d WHERE d.advance_id=a.id),0) AS deducted,
-          a.total-coalesce((SELECT sum(d.amount) FROM financeiro.advance_deductions d WHERE d.advance_id=a.id),0) AS balance
+          greatest(0,a.total-coalesce((SELECT sum(d.amount) FROM financeiro.advance_deductions d WHERE d.advance_id=a.id),0)) AS balance
           FROM financeiro.advances a JOIN financeiro.payout_people p ON p.id=a.person_id
-          LEFT JOIN financeiro.invoices i ON i.id=a.invoice_id ORDER BY a.id DESC`,
+          LEFT JOIN financeiro.brokerages b ON b.id=p.brokerage_id
+          LEFT JOIN financeiro.invoices i ON i.id=a.invoice_id
+          LEFT JOIN financeiro.sales s ON s.id=i.sale_id ORDER BY a.created_at DESC,a.id DESC`,
         db`SELECT i.id,i.invoice_number,i.gross_amount,i.tax_rate,s.client_name,s.broker_id,s.agency_broker_id,s.brokerage_id
           FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id
           WHERE i.invoice_number IS NOT NULL AND NOT i.paid AND i.status IN ('aguardando_pagamento','nota_emitida') ORDER BY i.id DESC`,
