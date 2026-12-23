@@ -370,6 +370,7 @@ async function markInvoicePaid(event,id){
 }
 const payoutRecipients=[
  {key:'broker',label:'Corretor',rateKey:'broker_payout_rate',paidField:'broker_paid_at',amountField:'broker_payout_amount'},
+ {key:'agency',label:'Agenciador',rateKey:'agency_payout_rate',paidField:'agency_paid_at',amountField:'agency_payout_amount'},
  {key:'manager',label:'Gerente',rateKey:'manager_payout_rate',paidField:'manager_paid_at',amountField:'manager_payout_amount'},
  {key:'director',label:'Diretor',rateKey:'director_payout_rate',paidField:'director_paid_at',amountField:'director_payout_amount'}
 ];
@@ -387,7 +388,7 @@ function renderPayoutRow(payment,recipient){
  const person=advancePersonFor(payment,recipient.key);
  const outstanding=person?advanceData.advances.filter(a=>Number(a.person_id)===Number(person.id)&&Number(a.balance)>0):[];
  return '<div class="payment-payout-row" data-net="'+Number(payment.net_amount)+'">'+
-  '<div class="payment-payout-recipient"><strong>'+recipient.label+(recipient.key==='broker'&&payment.broker_name?' · '+esc(payment.broker_name):'')+'</strong><span class="payment-payout-amount">'+(paidAt&&amount!=null?money(amount):money(Number(payment.net_amount)*Number(rate)/100))+'</span></div>'+
+  '<div class="payment-payout-recipient"><strong>'+recipient.label+((recipient.key==='broker'&&payment.broker_name)?' · '+esc(payment.broker_name):(recipient.key==='agency'&&payment.agency_broker_name?' · '+esc(payment.agency_broker_name):''))+'</strong><span class="payment-payout-amount">'+(paidAt&&amount!=null?money(amount):money(Number(payment.net_amount)*Number(rate)/100))+'</span></div>'+
   '<label>Percentual (%)<input type="number" min="0" max="100" step=".0001" required value="'+Number(rate)+'" '+(paidAt?'disabled':'')+' oninput="updatePayoutAmount(this)"></label>'+
   (paidAt?'<span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>':(outstanding.length?'<div class="advance-warning"><strong>Adiantamento pendente: '+money(outstanding.reduce((n,a)=>n+Number(a.balance),0))+'</strong>'+outstanding.map(a=>'<label><input type="checkbox" class="defer-advance" value="'+Number(a.id)+'"> Passar '+money(a.balance)+' para o próximo repasse</label>').join('')+'</div>':'')+'<button type="button" onclick="markPaymentPayout('+Number(payment.invoice_id)+',\''+recipient.key+'\',this)">Confirmar pagamento</button>')+
  '</div>';
@@ -413,7 +414,7 @@ async function loadPayments(force=true){
   list.innerHTML=payments.length?payments.map(payment=>'<article class="payment-invoice-card" id="payment-invoice-'+Number(payment.invoice_id)+'">'+
    '<header><div><h2>'+esc(payment.client_name)+'</h2><p>'+esc(payment.brokerage_name)+' · '+esc(payment.development)+'</p></div><strong>Nota Nº '+esc(payment.invoice_number||'—')+'</strong></header>'+
    '<div class="payment-invoice-meta"><span>Data da nota '+formatDate(payment.invoice_date)+'</span><span>Recebida em '+formatDate(payment.received_at)+'</span><span>Valor bruto '+money(payment.gross_amount)+'</span><span>Imposto '+Number(payment.tax_rate).toLocaleString('pt-BR',{maximumFractionDigits:4})+'%</span><strong>Líquido '+money(payment.net_amount)+'</strong></div>'+
-   '<div class="payment-payout-list">'+payoutRecipients.filter(recipient=>recipient.key!=='broker'||payment.broker_name).map(recipient=>renderPayoutRow(payment,recipient)).join('')+'</div>'+
+   '<div class="payment-payout-list">'+payoutRecipients.filter(recipient=>recipient.key==='agency'?payment.agency_broker_id!=null:recipient.key!=='broker'||payment.broker_name).map(recipient=>renderPayoutRow(payment,recipient)).join('')+'</div>'+
   '</article>').join(''):'<p class="invoice-empty muted">Ainda não há notas recebidas.</p>';
   if(paymentFocusInvoice!==null){
    const target=document.getElementById('payment-invoice-'+paymentFocusInvoice);
@@ -819,7 +820,11 @@ setupSaleNumberFields();
 
 let advanceData={people:[],advances:[],invoices:[]};
 function advancePersonFor(payment,role){
- return advanceData.people.find(p=>p.role===role&&(role==='broker'?Number(p.broker_id)===Number(payment.broker_id):role==='manager'?Number(p.brokerage_id)===Number(payment.brokerage_id):true));
+ return advanceData.people.find(p=>
+  (role==='broker'||role==='agency')
+   ? p.role==='broker'&&Number(p.broker_id)===Number(role==='agency'?payment.agency_broker_id:payment.broker_id)
+   : p.role===role&&(role==='manager'?Number(p.brokerage_id)===Number(payment.brokerage_id):true)
+ );
 }
 function advancePersonLabel(p){return (p.role==='broker'?'Corretor':p.role==='manager'?'Gerente':'Diretor')+' · '+p.name+(p.brokerage_name?' · '+p.brokerage_name:'')}
 async function loadAdvances(){
@@ -833,7 +838,7 @@ async function loadAdvances(){
 function refreshAdvanceInvoices(){
  const p=advanceData.people.find(x=>Number(x.id)===Number($('#advancePerson').value));
  const sel=$('#advanceInvoice'),old=sel.value;
- const rows=advanceData.invoices.filter(i=>p&&(p.role==='director'||(p.role==='manager'&&Number(p.brokerage_id)===Number(i.brokerage_id))||(p.role==='broker'&&Number(p.broker_id)===Number(i.broker_id))));
+ const rows=advanceData.invoices.filter(i=>p&&(p.role==='director'||(p.role==='manager'&&Number(p.brokerage_id)===Number(i.brokerage_id))||(p.role==='broker'&&(Number(p.broker_id)===Number(i.broker_id)||Number(p.broker_id)===Number(i.agency_broker_id)))));
  sel.innerHTML='<option value="">Selecione a nota</option>'+rows.map(i=>'<option value="'+Number(i.id)+'">Nota Nº '+esc(i.invoice_number)+' · '+esc(i.client_name)+'</option>').join('');
  sel.value=old;
  const linked=$('#advanceType').value==='invoice';$('#advanceInvoiceField').classList.toggle('hidden',!linked);sel.required=linked;sel.disabled=!linked;
