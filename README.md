@@ -29,7 +29,7 @@ Na primeira configuração:
 - Vendas manuais, comissão bruta automática com override, imposto previsto percentual e comissão líquida prevista.
 - Até duas notas fiscais por venda, cada uma com fluxo independente.
 - Confirmação manual de pagamento com data de recebimento.
-- Repasses de notas recebidas ao corretor, gerente e diretor, calculados sobre o valor líquido; os percentuais padrão são salvos no recebimento e podem ser ajustados por nota.
+- Repasses de notas recebidas ao corretor, agenciador, gerente e diretor, calculados sobre o valor líquido; quando há agenciador, corretor e agenciador dividem 50% do líquido na proporção de 2/3 e 1/3. Os percentuais padrão são gravados no recebimento e podem ser ajustados por nota.
 - Adiantamentos vinculados a uma nota ou avulsos, com juros, saldo devedor, descontos automáticos nos repasses e opção de adiar a cobrança para o próximo repasse.
 - Cadastro dos responsáveis por repasses e histórico de adiantamentos.
 - Auditoria interna das operações administrativas.
