@@ -208,6 +208,16 @@ test('resumo de pagamentos mostra quantidades aguardando repasse e finalizados',
   assert.doesNotMatch(js, /<small>Total líquido recebido<\/small>/);
 });
 
+test('novo adiantamento organiza beneficiários por categoria e imobiliária antes da pessoa', () => {
+  assert.match(html, /id="advanceRole"/);
+  assert.match(html, /id="advanceBeneficiaryBrokerage"/);
+  assert.match(html, /id="advancePerson"/);
+  assert.match(js, /function renderAdvanceBeneficiaryOptions\(\)/);
+  assert.match(js, /p\.role===role&&p\.brokerage_id/);
+  assert.match(js, /p\.role===role&&\(!needsBrokerage\|\|String\(p\.brokerage_id\)===brokerageSelect\.value\)/);
+  assert.match(js, /advanceBeneficiaryBrokerage.*addEventListener\('change'/);
+});
+
 test('visão geral calcula comissão retida pela imobiliária e soma adiantamentos recuperáveis nas notas emitidas', () => {
   const start=js.indexOf('async function loadHome(force=true){');
   const end=js.indexOf('let inactivityTimer',start);
