@@ -429,13 +429,16 @@ async function loadPayments(force=true){
   if(paymentFocusInvoice!==null)expandedPaymentInvoices.add(String(paymentFocusInvoice));
   list.innerHTML=payments.length?payments.map(payment=>{
    const key=String(Number(payment.invoice_id)),expanded=expandedPaymentInvoices.has(key);
-   return '<article class="payment-invoice-card'+(expanded?' payment-invoice-expanded':'')+'" id="payment-invoice-'+key+'">'+
+   const applicableRecipients=payoutRecipients.filter(recipient=>recipient.key==='agency'?payment.agency_broker_id!=null:recipient.key!=='broker'||payment.broker_name);
+   const allRecipientsPaid=applicableRecipients.length>0&&applicableRecipients.every(recipient=>Boolean(payment[recipient.paidField]));
+   const paymentStatus=allRecipientsPaid?'is-finalized':'is-pending';
+   return '<article class="payment-invoice-card '+paymentStatus+(expanded?' payment-invoice-expanded':'')+'" id="payment-invoice-'+key+'">'+
     '<header class="payment-invoice-header" role="button" tabindex="0" aria-expanded="'+expanded+'" onclick="togglePaymentInvoice(\''+key+'\',event)" onkeydown="handlePaymentInvoiceKeydown(\''+key+'\',event)">'+
-     '<div><h2>'+esc(payment.client_name)+'</h2><p>'+esc(payment.brokerage_name)+' · '+esc(payment.development)+'</p></div><div class="payment-invoice-heading-meta"><strong>Nota Nº '+esc(payment.invoice_number||'—')+'</strong><span>Líquido '+money(payment.net_amount)+'</span></div>'+
+     '<div class="payment-invoice-heading-main"><h2>'+esc(payment.client_name)+'</h2><p>'+esc(payment.brokerage_name)+' · '+esc(payment.development)+'</p><span class="payment-invoice-status '+paymentStatus+'">'+(allRecipientsPaid?'FINALIZADA':'PENDENTE')+'</span></div><div class="payment-invoice-heading-meta"><strong>Nota Nº '+esc(payment.invoice_number||'—')+'</strong><span>Líquido '+money(payment.net_amount)+'</span></div>'+
     '</header>'+
     '<div class="payment-invoice-details">'+
      '<div class="payment-invoice-meta"><span>Data da nota '+formatDate(payment.invoice_date)+'</span><span>Recebida em '+formatDate(payment.received_at)+'</span><span>Valor bruto '+money(payment.gross_amount)+'</span><span>Imposto '+Number(payment.tax_rate).toLocaleString('pt-BR',{maximumFractionDigits:4})+'%</span><strong>Líquido '+money(payment.net_amount)+'</strong></div>'+
-     '<div class="payment-payout-list">'+payoutRecipients.filter(recipient=>recipient.key==='agency'?payment.agency_broker_id!=null:recipient.key!=='broker'||payment.broker_name).map(recipient=>renderPayoutRow(payment,recipient)).join('')+'</div>'+
+     '<div class="payment-payout-list">'+applicableRecipients.map(recipient=>renderPayoutRow(payment,recipient)).join('')+'</div>'+
     '</div>'+
    '</article>';
   }).join(''):'<p class="invoice-empty muted">Ainda não há notas recebidas.</p>';
