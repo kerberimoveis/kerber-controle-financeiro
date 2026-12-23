@@ -236,7 +236,7 @@ async function saveInvoiceStatus(select){
  if(!form)return;
  const status=select.value;
  toggleInvoiceFields(select);
- select.dataset.pendingStatus=status;
+ 
  if(status==='aguardando_pagamento'){
   setInvoiceStatusSaveFeedback(form,invoiceStatusHasRequiredData(form,status)?'Confira os dados e clique em Salvar Nota.':'Preencha data, número, valor e imposto e clique em Salvar Nota.');
   return;
@@ -267,7 +267,7 @@ async function persistInvoiceStatus(form,select,status){
   await refreshInvoiceViews(saleId);
  }catch(error){
   select.value=select.dataset.savedStatus;
-  delete select.dataset.pendingStatus;
+  
   toggleInvoiceFields(select);
   setInvoiceStatusSaveFeedback(form,error.message,true);
  }finally{
