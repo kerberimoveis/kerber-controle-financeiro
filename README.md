@@ -38,7 +38,7 @@ Na primeira configuração:
 
 ## Integridade do banco de dados
 
-O arquivo `schema.sql` é o bootstrap inicial do projeto e **não representa sozinho a estrutura atual de produção**. O banco ativo recebeu migrações posteriores, incluindo empreendimentos, agenciadores, configurações, responsáveis por repasses e adiantamentos. A lista de migrações aplicadas está no histórico do Supabase; os respectivos arquivos SQL ainda precisam ser versionados neste repositório antes de usar o bootstrap para recriar um ambiente.
+O arquivo `schema.sql` é o bootstrap inicial do projeto e **não representa sozinho a estrutura atual de produção**. O banco ativo recebeu migrações posteriores, incluindo empreendimentos, agenciadores, configurações, responsáveis por repasses e adiantamentos. As migrations de 23/12/2026 para repasse do agenciador, índices de chaves estrangeiras e hardening de funções estão versionadas em `supabase/migrations/`. As migrations históricas anteriores ainda precisam ser recuperadas e versionadas antes de usar o bootstrap para recriar um ambiente completo.
 
 Não execute `schema.sql` isoladamente para reconstruir uma instalação atual nem remova tabelas/colunas de produção com base nele. O schema privado `financeiro` continua sendo acessado exclusivamente pelo backend.
 
