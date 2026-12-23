@@ -161,3 +161,15 @@ test('salvar adiantamento preserva referência do formulário durante operaçõe
   assert.match(handler, /form\.reset\(\)/);
   assert.doesNotMatch(handler, /e\.currentTarget\.reset\(\)/);
 });
+
+test('visão geral de adiantamentos mostra capacidade de desconto em notas emitidas não pagas', () => {
+  const start=js.indexOf('function renderAdvanceOverview(){');
+  const end=js.indexOf('function advanceInvoiceShare',start);
+  const view=js.slice(start,end);
+  assert.match(view, /Disponível para desconto em notas emitidas/);
+  assert.match(view, /advanceData\.invoices/);
+  assert.match(view, /Math\.min\(outstanding,capacity\)/);
+  assert.doesNotMatch(view, /Total concedido|Já descontado|Abatimentos registrados nos repasses|Total previsto para desconto/);
+  assert.match(js, /function advanceInvoiceShare\(person,invoice\)/);
+  assert.match(html, /adiantamentos-desconto-notas-pendentes-1/);
+});
