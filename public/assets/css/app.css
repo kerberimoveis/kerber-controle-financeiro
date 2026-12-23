@@ -605,7 +605,7 @@ main{ width:100%; max-width:none!important; }
 .invoice-sale-header{
   display:grid;
   grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
-  align-items:flex-start;
+  align-items:center;
   gap:16px;
   padding-bottom:16px;
   margin-bottom:16px;
@@ -624,7 +624,9 @@ main{ width:100%; max-width:none!important; }
   white-space:nowrap;
 }
 .invoice-sale-header > span{
-  grid-column:2;
+  grid-column:3;
+  justify-self:end;
+  align-self:center;
   flex:none;
   padding:7px 10px;
   border:1px solid var(--gold-border);
