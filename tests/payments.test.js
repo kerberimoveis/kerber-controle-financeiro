@@ -65,3 +65,15 @@ test('confirma recebimento sem parâmetro NULL sem tipo no SQL', async () => {
   assert.match(action, /CASE WHEN \$\{hasAgencyBroker\} THEN/);
   assert.doesNotMatch(action, /\$\{agencyBrokerId\} IS NULL/);
 });
+
+
+test('Pagamentos exibe nomes dos responsáveis vinculados à imobiliária', async () => {
+  const js = fs.readFileSync(new URL('../public/assets/js/app.js', import.meta.url), 'utf8');
+  const api = fs.readFileSync(new URL('../supabase/functions/financeiro-api/index.ts', import.meta.url), 'utf8');
+  assert.match(api, /manager\.name AS manager_name/);
+  assert.match(api, /director\.name AS director_name/);
+  assert.match(api, /manager\.brokerage_id = s\.brokerage_id/);
+  assert.match(api, /director\.brokerage_id IS NULL/);
+  assert.match(js, /payment\.manager_name\)\?esc\(payment\.manager_name\)/);
+  assert.match(js, /payment\.director_name\)\?esc\(payment\.director_name\)/);
+});
