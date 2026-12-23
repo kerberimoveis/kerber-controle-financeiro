@@ -826,7 +826,7 @@ function advancePersonFor(payment,role){
    : p.role===role&&(role==='manager'?Number(p.brokerage_id)===Number(payment.brokerage_id):true)
  );
 }
-function advancePersonLabel(p){return (p.role==='broker'?'Corretor':p.role==='manager'?'Gerente':'Diretor')+' · '+p.name+(p.brokerage_name?' · '+p.brokerage_name:'')}
+function advancePersonLabel(p){return (p.role==='broker'?'Corretor / agenciador':p.role==='manager'?'Gerente':'Diretor')+' · '+p.name+(p.brokerage_name?' · '+p.brokerage_name:'')}
 async function loadAdvances(){
  try{
   advanceData=await api('advances.list');
