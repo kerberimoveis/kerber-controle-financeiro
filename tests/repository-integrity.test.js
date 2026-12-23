@@ -173,3 +173,15 @@ test('visão geral de adiantamentos mostra capacidade de desconto em notas emiti
   assert.match(js, /function advanceInvoiceShare\(person,invoice\)/);
   assert.match(html, /adiantamentos-desconto-notas-pendentes-1/);
 });
+
+test('filtros clicáveis mantêm color coding consistente em todas as abas', () => {
+  assert.match(js, /button\.className='filter-chip'\+\(selected\?' active':''\)/);
+  assert.match(js, /class="filter-chip'\+\(selected\?' active':''\)/);
+  assert.match(js, /invoice-status-filter filter-chip/);
+  assert.match(js, /filter-option'\+\(input\.checked\?' selected':''\)/);
+  assert.match(css, /\.filter-chip\.active/);
+  assert.match(css, /\.brokerage-filters button\.active/);
+  assert.match(css, /#brokerageFilters button\.active/);
+  assert.match(css, /\.filter-options-list \.filter-option\.selected/);
+  assert.match(html, /filtros-color-coding-1/);
+});
