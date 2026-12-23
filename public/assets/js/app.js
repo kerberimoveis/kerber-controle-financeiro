@@ -364,11 +364,22 @@ function renderPayoutRow(payment,recipient){
   (paidAt?'<span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>':'<button type="button" onclick="markPaymentPayout('+Number(payment.invoice_id)+',\''+recipient.key+'\',this)">Confirmar pagamento</button>')+
  '</div>';
 }
-async function loadPayments(){
+let paymentCache=null;
+async function loadPayments(force=true){
  const list=$('#paymentsList');
- list.innerHTML='<p class="muted">Carregando pagamentos...</p>';
  try{
-  const {payments=[]}=await api('payments.list');
+  if(force||!paymentCache){
+   list.innerHTML='<p class="muted">Carregando pagamentos...</p>';
+   const [result]=await Promise.all([api('payments.list'),salesLoaded?Promise.resolve():api('sales.list').then(data=>{sales=data;salesLoaded=true})]);
+   paymentCache=result.payments||[];
+  }
+  multiRender('payment');
+  const search=normalizeFilterSearch($('#paymentSearch')?.value||''),from=$('#paymentDateFrom')?.value||'',to=$('#paymentDateTo')?.value||'';
+  const payments=paymentCache.filter(p=>{
+   const sale=sales.find(s=>Number(s.id)===Number(p.sale_id));if(!sale)return false;
+   const date=String(sale.signature_date||'').slice(0,10);
+   return multiMatches('paymentBrokerage',sale.brokerage_id)&&multiMatches('paymentBuilder',sale.builder_id)&&multiMatches('paymentBroker',sale.broker_id)&&(!from||date>=from)&&(!to||date<=to)&&(!search||normalizeFilterSearch(p.client_name||'').includes(search)||String(p.invoice_number||'').includes(search));
+  });
   $('#paymentSummary').innerHTML='<div class="card"><small>Notas recebidas</small><b>'+payments.length+'</b></div><div class="card"><small>Total líquido recebido</small><b>'+money(payments.reduce((sum,p)=>sum+Number(p.net_amount||0),0))+'</b></div>';
   list.innerHTML=payments.length?payments.map(payment=>'<article class="payment-invoice-card" id="payment-invoice-'+Number(payment.invoice_id)+'">'+
    '<header><div><h2>'+esc(payment.client_name)+'</h2><p>'+esc(payment.brokerage_name)+' · '+esc(payment.development)+'</p></div><strong>Nota Nº '+esc(payment.invoice_number||'—')+'</strong></header>'+
@@ -755,7 +766,7 @@ if (document.readyState === 'loading') {
 const multiFilterState={};
 const filterSearchState={};
 function multiMatches(key,id){const set=multiFilterState[key];return !set||!set.size||set.has(String(id))}
-function multiToggle(key,id){const set=multiFilterState[key]||(multiFilterState[key]=new Set());if(id==='all')set.clear();else if(set.has(id))set.delete(id);else set.add(id);const prefix=key.startsWith('sales')?'sales':key.startsWith('invoice')?'invoice':'home';if(prefix==='sales')loadSales(false);else if(prefix==='invoice')loadInvoiceControl(false);else loadHome(false)}
+function multiToggle(key,id){const set=multiFilterState[key]||(multiFilterState[key]=new Set());if(id==='all')set.clear();else if(set.has(id))set.delete(id);else set.add(id);const prefix=key.startsWith('sales')?'sales':key.startsWith('invoice')?'invoice':key.startsWith('payment')?'payment':'home';if(prefix==='sales')loadSales(false);else if(prefix==='invoice')loadInvoiceControl(false);else if(prefix==='payment')loadPayments(false);else loadHome(false)}
 function multiBrokerages(prefix){const wrap=document.getElementById(prefix+'BrokerageFilters');if(!wrap)return;const key=prefix+'Brokerage';const items=lookups.brokerages.filter(x=>String(x.name||'').trim().toLocaleLowerCase('pt-BR')!=='sem agenciador');wrap.innerHTML='';for(const item of [{id:'all',name:'Todos'},...items]){const id=String(item.id),button=document.createElement('button');button.type='button';const selected=id==='all'?!multiFilterState[key]?.size:!!multiFilterState[key]?.has(id);button.className=selected?'':'secondary';button.setAttribute('aria-pressed',String(selected));button.textContent=item.name;button.onclick=()=>multiToggle(key,id);wrap.appendChild(button)}}
 function multiSelect(prefix,type,items){const key=prefix+type,id=key+'Filter',select=document.getElementById(id);if(!select)return;let details=document.getElementById(id+'Multi');if(!details){details=document.createElement('details');details.id=id+'Multi';details.className='multi-filter';select.insertAdjacentElement('afterend',details);select.style.display='none';select.removeAttribute('onchange');}const set=multiFilterState[key]||(multiFilterState[key]=new Set());const allowed=new Set(items.map(x=>String(x.id)));for(const value of set)if(!allowed.has(value))set.delete(value);const wasOpen=details.open;details.innerHTML='';const summary=document.createElement('summary');summary.textContent=set.size?set.size+' selecionado(s)':(type==='Builder'?'Todas':'Todos');details.appendChild(summary);const menu=document.createElement('div');menu.className='multi-filter-options';const search=document.createElement('input');search.type='search';search.placeholder='Pesquisar...';search.setAttribute('aria-label','Pesquisar '+(type==='Builder'?'construtoras':'corretores'));search.className='filter-search';search.value=filterSearchState[key]||'';search.oninput=()=>{filterSearchState[key]=search.value;const q=normalizeFilterSearch(search.value);menu.querySelectorAll('label').forEach(label=>{label.hidden=!normalizeFilterSearch(label.textContent).includes(q)})};const searchHeader=document.createElement('div');searchHeader.className='filter-search-header';searchHeader.appendChild(search);menu.appendChild(searchHeader);const options=document.createElement('div');options.className='filter-options-list';for(const item of [{id:'all',name:type==='Builder'?'Todas':'Todos'},...items]){const value=String(item.id),label=document.createElement('label'),input=document.createElement('input');input.type='checkbox';input.checked=value==='all'?set.size===0:set.has(value);input.onchange=()=>multiToggle(key,value);label.append(input,document.createTextNode(' '+item.name));options.appendChild(label)}menu.appendChild(options);details.appendChild(menu);search.oninput();details.open=wasOpen;}
 function multiRender(prefix){multiBrokerages(prefix);multiSelect(prefix,'Builder',lookups.builders);const selected=multiFilterState[prefix+'Brokerage'];const brokers=lookups.brokers.filter(x=>!selected?.size||selected.has(String(x.brokerage_id))).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt-BR'));multiSelect(prefix,'Broker',brokers)}
