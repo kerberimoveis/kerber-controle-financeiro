@@ -101,3 +101,14 @@ test('a interface não mantém a ação de atualização automática dos campos 
   assert.doesNotMatch(js, /retryInvoiceStatus/);
   assert.doesNotMatch(js, /onchange="retryInvoiceStatus/);
 });
+
+
+test('Pagamentos utiliza expansão e recolhimento acessível por nota', () => {
+  assert.match(js, /const expandedPaymentInvoices=new Set\(\)/);
+  assert.match(js, /function togglePaymentInvoice\(invoiceId,event\)/);
+  assert.match(js, /function handlePaymentInvoiceKeydown\(invoiceId,event\)/);
+  assert.match(js, /payment-invoice-expanded/);
+  assert.match(js, /aria-expanded="'\+expanded\+"/);
+  assert.match(css, /\.payment-invoice-details\{display:none\}/);
+  assert.match(css, /\.payment-invoice-expanded \.payment-invoice-details\{display:block\}/);
+});
