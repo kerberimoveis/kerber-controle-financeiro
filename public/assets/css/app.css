@@ -796,3 +796,37 @@ main{ width:100%; max-width:none!important; }
 }
 .invoice-note-actions .save-invoice-button:hover{filter:brightness(1.08)}
 .invoice-note-actions .save-invoice-button[hidden]{display:none}
+
+/* Painel de visão geral dos adiantamentos */
+.advance-kpi-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.advance-kpi{min-width:0;padding:16px;border:1px solid #38332a;border-radius:10px;background:linear-gradient(145deg,#211f1a,#171717);display:flex;flex-direction:column;gap:7px}
+.advance-kpi>span,.advance-person-values small{color:var(--muted,#aaa);font-size:.82rem}
+.advance-kpi strong{font-size:clamp(1.15rem,2vw,1.65rem);color:#e8c56d;overflow-wrap:anywhere}
+.advance-kpi small{color:#999;font-size:.75rem}
+.advance-overview-secondary{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid #34302a;margin-top:14px;padding:12px 3px 0;color:#aaa}
+.advance-overview-secondary strong{color:#eee}
+.advance-beneficiary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.advance-person-card{min-width:0;border:1px solid #38332a;border-radius:10px;padding:15px;background:#1a1a1a;display:flex;flex-direction:column;gap:12px}
+.advance-person-heading{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.advance-person-heading>div{display:flex;flex-direction:column;gap:4px}
+.advance-person-heading>div strong{color:#f0d58d}
+.advance-person-heading small,.advance-person-heading>span,.advance-progress-caption{font-size:.76rem;color:#999}
+.advance-person-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.advance-person-values>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.advance-person-values strong{font-size:.95rem;overflow-wrap:anywhere}
+.advance-open-value{color:#f0c45e!important}
+.advance-settled-value{color:#63c98a!important}
+.advance-progress{height:7px;border-radius:20px;background:#383838;overflow:hidden}
+.advance-progress span{display:block;height:100%;border-radius:20px;background:#58b77a}
+.advance-progress-caption{margin-top:-7px}
+.advance-history-filters{display:grid;grid-template-columns:1.1fr 1.4fr 1fr 1fr;gap:12px;margin:12px 0 16px}
+.advance-table-wrap{width:100%;overflow-x:auto}
+.advance-history-table{width:100%;border-collapse:collapse;min-width:850px}
+.advance-history-table th,.advance-history-table td{text-align:left;padding:12px 10px;border-bottom:1px solid #343434;vertical-align:middle;white-space:nowrap}
+.advance-history-table th{font-size:.78rem;color:#c5a85c;font-weight:600}
+.advance-history-table td{font-size:.86rem}
+.advance-history-table td:nth-child(2){white-space:normal;min-width:150px}
+.advance-history-table td:nth-child(2) small{display:block;color:#999;margin-top:3px}
+.advance-history-table tbody tr:hover{background:#24221e}
+@media(max-width:1050px){.advance-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.advance-history-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.advance-kpi-grid,.advance-beneficiary-grid{grid-template-columns:1fr}.advance-person-values{gap:7px}.advance-person-values strong{font-size:.84rem}.advance-history-filters{grid-template-columns:1fr}.advance-overview-secondary{align-items:flex-start;flex-direction:column}}
