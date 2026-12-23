@@ -50,6 +50,25 @@ test('Aguardando Pagamento exige clique explícito em Salvar Nota', () => {
   assert.match(js, /invoiceStatusHasRequiredData\(form,status\)/);
 });
 
+test('validação da Nota Nº bloqueia o envio sem deixar botão permanentemente desabilitado', () => {
+  const start = js.indexOf('async function saveInvoice(event,id)');
+  const end = js.indexOf('async function deleteInvoice', start);
+  const fn = js.slice(start, end);
+  assert.ok(fn.indexOf('getInvoiceFormData(form)') < fn.indexOf("submitButton.disabled=true"));
+  assert.match(fn, /if\(!f\)return/);
+  assert.match(fn, /finally\{[\s\S]*submitButton\.disabled=false/);
+});
+
+test('a confirmação de recebimento impede envio duplicado e exibe estado de processamento', () => {
+  const start = js.indexOf('async function markInvoicePaid(event,id)');
+  const end = js.indexOf('const payoutRecipients', start);
+  const fn = js.slice(start, end);
+  assert.match(fn, /invoicePending\.has\(id\)/);
+  assert.match(fn, /invoicePending\.add\(id\)/);
+  assert.match(fn, /button\.disabled=true/);
+  assert.match(fn, /finally\{invoicePending\.delete\(id\)/);
+});
+
 test('cria as duas posições de nota automaticamente para cada nova venda', () => {
   assert.match(api, /VALUES\s*\(\$\{inserted\[0\]\.id\}, 1, 'aguardando_pedido'\), \(\$\{inserted\[0\]\.id\}, 2, 'aguardando_pedido'\)/);
 });
