@@ -66,7 +66,7 @@ const $=s=>document.querySelector(s);let lookups={brokerages:[],brokers:[],build
 let settingsCache={},catalogRows=[];
 let lookupsLoaded=false,settingsLoaded=false,salesLoaded=false,homeData=null;
 const catalogCache={},catalogLoaded={},adminCache={data:null,loaded:false},auditCache={data:null,loaded:false};
-const expandedInvoiceSales=new Set();
+const expandedInvoiceSales=new Set(); const expandedPaymentInvoices=new Set();
 
 const supabaseClient=window.supabase.createClient('https://onspunarilnyylvjxacs.supabase.co','sb_publishable_ndBT9AvNuVgLMjCm_8S2ng_gEAG4cyV',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
@@ -381,6 +381,21 @@ function updatePayoutAmount(input){
  const net=Number(row.dataset.net),rate=Number(input.value);
  row.querySelector('.payment-payout-amount').textContent=input.value!==''&&Number.isFinite(rate)&&rate>=0&&rate<=100?money(net*rate/100):'—';
 }
+function togglePaymentInvoice(invoiceId,event){
+ if(event?.target.closest('button,input,select,textarea,a,label,form'))return;
+ const key=String(invoiceId);
+ const card=document.getElementById('payment-invoice-'+key);
+ if(!card)return;
+ const expanded=!card.classList.contains('payment-invoice-expanded');
+ if(expanded)expandedPaymentInvoices.add(key);else expandedPaymentInvoices.delete(key);
+ card.classList.toggle('payment-invoice-expanded',expanded);
+ event?.currentTarget.setAttribute('aria-expanded',String(expanded));
+}
+function handlePaymentInvoiceKeydown(invoiceId,event){
+ if(event.target!==event.currentTarget||!['Enter',' '].includes(event.key))return;
+ event.preventDefault();
+ togglePaymentInvoice(invoiceId,event);
+}
 function renderPayoutRow(payment,recipient){
  const rate=payment[recipient.key+'PayoutRate'];
  const paidAt=payment[recipient.paidField];
@@ -411,11 +426,19 @@ async function loadPayments(force=true){
    return multiMatches('paymentBrokerage',sale.brokerage_id)&&multiMatches('paymentBuilder',sale.builder_id)&&multiMatches('paymentBroker',sale.broker_id)&&(!from||date>=from)&&(!to||date<=to)&&(!search||normalizeFilterSearch(p.client_name||'').includes(search)||String(p.invoice_number||'').includes(search));
   });
   $('#paymentSummary').innerHTML='<div class="card"><small>Notas recebidas</small><b>'+payments.length+'</b></div><div class="card"><small>Total líquido recebido</small><b>'+money(payments.reduce((sum,p)=>sum+Number(p.net_amount||0),0))+'</b></div>';
-  list.innerHTML=payments.length?payments.map(payment=>'<article class="payment-invoice-card" id="payment-invoice-'+Number(payment.invoice_id)+'">'+
-   '<header><div><h2>'+esc(payment.client_name)+'</h2><p>'+esc(payment.brokerage_name)+' · '+esc(payment.development)+'</p></div><strong>Nota Nº '+esc(payment.invoice_number||'—')+'</strong></header>'+
-   '<div class="payment-invoice-meta"><span>Data da nota '+formatDate(payment.invoice_date)+'</span><span>Recebida em '+formatDate(payment.received_at)+'</span><span>Valor bruto '+money(payment.gross_amount)+'</span><span>Imposto '+Number(payment.tax_rate).toLocaleString('pt-BR',{maximumFractionDigits:4})+'%</span><strong>Líquido '+money(payment.net_amount)+'</strong></div>'+
-   '<div class="payment-payout-list">'+payoutRecipients.filter(recipient=>recipient.key==='agency'?payment.agency_broker_id!=null:recipient.key!=='broker'||payment.broker_name).map(recipient=>renderPayoutRow(payment,recipient)).join('')+'</div>'+
-  '</article>').join(''):'<p class="invoice-empty muted">Ainda não há notas recebidas.</p>';
+  if(paymentFocusInvoice!==null)expandedPaymentInvoices.add(String(paymentFocusInvoice));
+  list.innerHTML=payments.length?payments.map(payment=>{
+   const key=String(Number(payment.invoice_id)),expanded=expandedPaymentInvoices.has(key);
+   return '<article class="payment-invoice-card'+(expanded?' payment-invoice-expanded':'')+'" id="payment-invoice-'+key+'">'+
+    '<header class="payment-invoice-header" role="button" tabindex="0" aria-expanded="'+expanded+'" onclick="togglePaymentInvoice(\''+key+'\',event)" onkeydown="handlePaymentInvoiceKeydown(\''+key+'\',event)">'+
+     '<div><h2>'+esc(payment.client_name)+'</h2><p>'+esc(payment.brokerage_name)+' · '+esc(payment.development)+'</p></div><div class="payment-invoice-heading-meta"><strong>Nota Nº '+esc(payment.invoice_number||'—')+'</strong><span>Líquido '+money(payment.net_amount)+'</span></div>'+
+    '</header>'+
+    '<div class="payment-invoice-details">'+
+     '<div class="payment-invoice-meta"><span>Data da nota '+formatDate(payment.invoice_date)+'</span><span>Recebida em '+formatDate(payment.received_at)+'</span><span>Valor bruto '+money(payment.gross_amount)+'</span><span>Imposto '+Number(payment.tax_rate).toLocaleString('pt-BR',{maximumFractionDigits:4})+'%</span><strong>Líquido '+money(payment.net_amount)+'</strong></div>'+
+     '<div class="payment-payout-list">'+payoutRecipients.filter(recipient=>recipient.key==='agency'?payment.agency_broker_id!=null:recipient.key!=='broker'||payment.broker_name).map(recipient=>renderPayoutRow(payment,recipient)).join('')+'</div>'+
+    '</div>'+
+   '</article>';
+  }).join(''):'<p class="invoice-empty muted">Ainda não há notas recebidas.</p>';
   if(paymentFocusInvoice!==null){
    const target=document.getElementById('payment-invoice-'+paymentFocusInvoice);
    if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.classList.add('invoice-focus-highlight')}
