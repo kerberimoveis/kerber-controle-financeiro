@@ -527,8 +527,8 @@ async function loadHome(force=true){
    const filtered=sales.filter(s=>multiMatches('homeBrokerage',s.brokerage_id)&&(!dateFrom||String(s.signature_date||'').slice(0,10)>=dateFrom)&&(!dateTo||String(s.signature_date||'').slice(0,10)<=dateTo)&&multiMatches('homeBuilder',s.builder_id)&&multiMatches('homeBroker',s.broker_id));
    const ratesResult=await api('advances.list');
    const rates=ratesResult.rates||{broker:45,manager:5,director:2.5};
-   const peopleData=peopleData;
-   const brokerRate=Number(rates.broker??45),managerRate=Number(rates.manager??5),directorRate=Number(rates.director??2.5);
+   const peopleData=ratesResult.people||[];
+   const brokerRate=Number(rates.broker??45),managerRate=Number(rates.manager??5),directorRate=Number(rates.director??2.5),agencyBrokerRate=50*2/3,agencyRate=50/3;
    const expectedCompanyCommission=filtered.reduce((sum,s)=>{
     const gross=Number(s.gross_commission_override??(Number(s.gvv||0)*Number(s.commission_rate||0)/100));
     const net=gross*(1-Number(s.expected_tax_rate||0)/100);
