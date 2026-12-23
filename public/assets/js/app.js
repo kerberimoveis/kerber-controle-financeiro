@@ -907,12 +907,25 @@ function advancePersonFor(payment,role){
  );
 }
 function advancePersonLabel(p){return (p.role==='broker'?'Corretor / agenciador':p.role==='manager'?'Gerente':'Diretor')+' · '+p.name+(p.brokerage_name?' · '+p.brokerage_name:'')}
+function renderAdvanceBeneficiaryOptions(){
+ const roleSelect=$('#advanceRole'),brokerageSelect=$('#advanceBeneficiaryBrokerage'),brokerageField=$('#advanceBeneficiaryBrokerageField'),personSelect=$('#advancePerson');
+ const role=roleSelect.value,previousBrokerage=brokerageSelect.value,previousPerson=personSelect.value;
+ const needsBrokerage=role==='broker'||role==='manager';
+ brokerageField.classList.toggle('hidden',!needsBrokerage);
+ brokerageSelect.disabled=!needsBrokerage;
+ const brokerages=[...new Map((advanceData.people||[]).filter(p=>p.role===role&&p.brokerage_id).map(p=>[String(p.brokerage_id),{id:p.brokerage_id,name:p.brokerage_name||'Imobiliária'}])).values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+ brokerageSelect.innerHTML='<option value="">Selecione a imobiliária</option>'+brokerages.map(b=>'<option value="'+Number(b.id)+'">'+esc(b.name)+'</option>').join('');
+ if(brokerages.some(b=>String(b.id)===previousBrokerage))brokerageSelect.value=previousBrokerage;
+ const canChoose=role==='director'||(needsBrokerage&&Boolean(brokerageSelect.value));
+ const people=(advanceData.people||[]).filter(p=>p.role===role&&(!needsBrokerage||String(p.brokerage_id)===brokerageSelect.value)).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+ personSelect.disabled=!canChoose;
+ personSelect.innerHTML='<option value="">'+(role?(needsBrokerage&&!brokerageSelect.value?'Selecione a imobiliária primeiro':'Selecione a pessoa'):'Selecione primeiro o tipo')+'</option>'+people.map(p=>'<option value="'+Number(p.id)+'">'+esc(p.name)+'</option>').join('');
+ if(people.some(p=>String(p.id)===previousPerson))personSelect.value=previousPerson;
+}
 async function loadAdvances(){
  try{
   advanceData=await api('advances.list');
-  const sel=$('#advancePerson'),previous=sel.value;
-  sel.innerHTML='<option value="">Selecione</option>'+advanceData.people.map(p=>'<option value="'+Number(p.id)+'">'+esc(advancePersonLabel(p))+'</option>').join('');
-  sel.value=previous;refreshAdvanceInvoices();renderAdvanceOverview();renderAdvanceHistory();
+  renderAdvanceBeneficiaryOptions();refreshAdvanceInvoices();renderAdvanceOverview();renderAdvanceHistory();
  }catch(e){$('#advanceOverview').innerHTML='<p class="muted">'+esc(e.message)+'</p>';$('#advanceList').textContent=e.message}
 }
 function advanceFilteredRows(){
@@ -1021,6 +1034,8 @@ async function loadPeopleSettings(){
   document.querySelectorAll('.person-name-form').forEach(f=>f.onsubmit=async e=>{e.preventDefault();const msg=f.querySelector('[role=status]');try{await api('advances.rename',{personId:Number(f.dataset.person),name:f.elements.personName.value});msg.textContent='Nome atualizado. Histórico preservado.'}catch(err){msg.textContent=err.message}});
  }catch(e){$('#peopleSettings').textContent=e.message}
 }
+$('#advanceRole').addEventListener('change',()=>{renderAdvanceBeneficiaryOptions();refreshAdvanceInvoices()});
+$('#advanceBeneficiaryBrokerage').addEventListener('change',()=>{renderAdvanceBeneficiaryOptions();refreshAdvanceInvoices()});
 $('#advancePerson').addEventListener('change',refreshAdvanceInvoices);
 $('#advanceType').addEventListener('change',refreshAdvanceInvoices);
 $('#advanceInvoice').addEventListener('change',updateAdvanceShare);
