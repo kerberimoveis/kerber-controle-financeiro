@@ -888,3 +888,29 @@ main{ width:100%; max-width:none!important; }
   outline:2px solid var(--gold,#c9a34a);
   outline-offset:2px;
 }
+
+
+/* Os filtros de status preservam a cor da etapa, mesmo quando selecionados. */
+.invoice-status-filter[data-status="aguardando_pedido"]{--status-filter-color:#94a3b8}
+.invoice-status-filter[data-status="pedido_recebido"]{--status-filter-color:#60a5fa}
+.invoice-status-filter[data-status="aguardando_pagamento"]{--status-filter-color:#fbbf24}
+.invoice-status-filter[data-status="aguardando_repasse"]{--status-filter-color:#c084fc}
+.invoice-status-filter[data-status="finalizado"]{--status-filter-color:#4ade80}
+.invoice-status-filter[data-status]{
+  color:var(--status-filter-color)!important;
+  border-color:color-mix(in srgb,var(--status-filter-color) 55%,transparent)!important;
+  background:color-mix(in srgb,var(--status-filter-color) 9%,#171717)!important;
+}
+.invoice-status-filter[data-status]:hover,
+.invoice-status-filter[data-status].active{
+  color:var(--status-filter-color)!important;
+  border-color:var(--status-filter-color)!important;
+  background:color-mix(in srgb,var(--status-filter-color) 19%,#171717)!important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--status-filter-color) 35%,transparent),0 0 0 1px color-mix(in srgb,var(--status-filter-color) 18%,transparent)!important;
+}
+.invoice-status-filter[data-status] small{color:var(--status-filter-color)!important}
+.payment-summary-status{border-left:4px solid transparent}
+.payment-summary-awaiting{border-left-color:#c084fc;background:linear-gradient(110deg,rgba(192,132,252,.11),transparent 65%)}
+.payment-summary-awaiting small{color:#c084fc}
+.payment-summary-finalized{border-left-color:#4ade80;background:linear-gradient(110deg,rgba(74,222,128,.11),transparent 65%)}
+.payment-summary-finalized small{color:#4ade80}
