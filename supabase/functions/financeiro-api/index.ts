@@ -94,10 +94,19 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
             SELECT json_agg(json_build_object(
               'id', i.id, 'slot', i.invoice_slot, 'date', i.invoice_date,
               'number', i.invoice_number, 'gross', i.gross_amount, 'taxRate', i.tax_rate,
-              'status', i.status,
+              'status', CASE
+                WHEN i.paid
+                  AND (s.broker_id IS NULL OR i.broker_paid_at IS NOT NULL)
+                  AND i.manager_paid_at IS NOT NULL AND i.director_paid_at IS NOT NULL
+                  THEN 'finalizado'
+                WHEN i.paid THEN 'aguardando_repasse'
+                ELSE i.status
+              END,
               'net', CASE WHEN i.gross_amount IS NULL OR i.tax_rate IS NULL THEN NULL
                 ELSE round(i.gross_amount * (1 - i.tax_rate / 100), 2) END,
-              'receivedAt', i.received_at, 'paid', i.paid
+              'receivedAt', i.received_at, 'paid', i.paid,
+              'brokerPaidAt', i.broker_paid_at, 'managerPaidAt', i.manager_paid_at,
+              'directorPaidAt', i.director_paid_at
             ) ORDER BY i.invoice_slot)
             FROM financeiro.invoices i WHERE i.sale_id = s.id
           ), '[]'::json) AS invoices

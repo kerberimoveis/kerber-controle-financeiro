@@ -702,6 +702,7 @@ main{ width:100%; max-width:none!important; }
   min-height:180px;
 }
 .invoice-paid-date{margin:14px 0 0;color:var(--gold);font-weight:700}
+.invoice-payment-link{margin-top:12px}
 .invoice-payment-confirmation{
   display:grid;
   grid-template-columns:minmax(0,1fr) auto;

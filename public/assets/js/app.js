@@ -85,7 +85,7 @@ async function api(action,payload={}){const {data,error}=await supabaseClient.fu
   else if(typeof detail==='string'&&detail.trim()&&!/edge function|non-2xx|postgres|sql|stack|exception|duplicate key|constraint|internal server|pgrst/i.test(detail))message=detail;
   throw new Error(message);
 }
-if(data?.error)throw new Error(typeof data.error==='string'&&!/edge function|non-2xx|postgres|sql|stack|exception|duplicate key|constraint|internal server|pgrst/i.test(data.error)?data.error:'Não foi possível concluir a operação. Tente novamente em instantes.');if((action.startsWith('sales.')&&!['sales.list','sales.recent'].includes(action))||action.startsWith('invoices.')){salesLoaded=false;homeData=null}if(action.startsWith('catalog.')&&!action.endsWith('.list')){const type=payload.type||$('#catalogType')?.value;if(type)catalogLoaded[type]=false}if(action.startsWith('admins.')&&!action.endsWith('.list'))adminCache.loaded=false;return data}
+if(data?.error)throw new Error(typeof data.error==='string'&&!/edge function|non-2xx|postgres|sql|stack|exception|duplicate key|constraint|internal server|pgrst/i.test(data.error)?data.error:'Não foi possível concluir a operação. Tente novamente em instantes.');if((action.startsWith('sales.')&&!['sales.list','sales.recent'].includes(action))||action.startsWith('invoices.')||action==='payments.markPayout'){salesLoaded=false;homeData=null}if(action.startsWith('catalog.')&&!action.endsWith('.list')){const type=payload.type||$('#catalogType')?.value;if(type)catalogLoaded[type]=false}if(action.startsWith('admins.')&&!action.endsWith('.list'))adminCache.loaded=false;return data}
 function showMainMenu(){showTab('home')}
 function showTab(t){document.querySelectorAll('[id^=tab-]').forEach(x=>x.classList.add('hidden'));$('#tab-'+t).classList.remove('hidden');const activeTab=t==='new'?'sales':t;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===activeTab));$('#backButton').classList.add('hidden');$('#pageTitle').textContent=({home:'Painel financeiro',sales:'Vendas',new:'Cadastro de venda',invoices:'Notas',payments:'Pagamentos',advances:'Adiantamentos',settings:'Configurações'})[t]||'Kerber Financeiro';$('#pageSubtitle').textContent=({home:'Visão consolidada das quatro imobiliárias',sales:'Consulte e gerencie as vendas cadastradas',new:'Informe os dados da nova venda',invoices:'Controle e acompanhamento das notas fiscais',payments:'Controle de pagamentos',advances:'Controle de adiantamentos',settings:''})[t]||'';if(t==='sales')loadSales(false);if(t==='invoices')loadInvoiceControl(false);if(t==='payments')loadPayments();if(t==='home')loadHome(false);if(t==='settings'){document.querySelectorAll('.settings-section').forEach(x=>x.classList.add('hidden'));$('.settings-home').classList.remove('hidden');loadSettings(false)}}
 async function boot(){try{const {data}=await supabaseClient.auth.getSession();if(data.session){const s=await api('session');await enterApplication(s.administrator.name)}}catch(e){console.error(e);await supabaseClient.auth.signOut()}}
@@ -146,6 +146,9 @@ function invoiceNoteView(sale,slot){
   (!inv.paid&&inv.status==='aguardando_pagamento'&&inv.date&&inv.number&&inv.gross!=null&&inv.taxRate!=null
    ?'<form class="invoice-payment-confirmation" onsubmit="markInvoicePaid(event,'+inv.id+')"><label>Data de recebimento<input name="receivedAt" type="date"></label><button type="submit" class="confirm-payment-button">Confirmar recebimento</button></form>'
    :'')+
+   (inv.paid&&inv.status==='aguardando_repasse'
+    ?'<button type="button" class="invoice-payment-link" onclick="openPaymentInvoice('+inv.id+')">Ir para esta nota em Pagamentos</button>'
+    :'')+
  '</article>';
 }
 function showInvoiceStatusFeedback(message, isError=false){
@@ -239,6 +242,8 @@ const payoutRecipients=[
  {key:'manager',label:'Gerente',rateKey:'manager_payout_rate',paidField:'manager_paid_at',amountField:'manager_payout_amount'},
  {key:'director',label:'Diretor',rateKey:'director_payout_rate',paidField:'director_paid_at',amountField:'director_payout_amount'}
 ];
+let paymentFocusInvoice=null;
+function openPaymentInvoice(invoiceId){paymentFocusInvoice=Number(invoiceId);showTab('payments')}
 function updatePayoutAmount(input){
  const row=input.closest('.payment-payout-row');
  const net=Number(row.dataset.net),rate=Number(input.value);
@@ -260,11 +265,16 @@ async function loadPayments(){
  try{
   const {payments=[]}=await api('payments.list');
   $('#paymentSummary').innerHTML='<div class="card"><small>Notas recebidas</small><b>'+payments.length+'</b></div><div class="card"><small>Total líquido recebido</small><b>'+money(payments.reduce((sum,p)=>sum+Number(p.net_amount||0),0))+'</b></div>';
-  list.innerHTML=payments.length?payments.map(payment=>'<article class="payment-invoice-card">'+
+  list.innerHTML=payments.length?payments.map(payment=>'<article class="payment-invoice-card" id="payment-invoice-'+Number(payment.invoice_id)+'">'+
    '<header><div><h2>'+esc(payment.client_name)+'</h2><p>'+esc(payment.brokerage_name)+' · '+esc(payment.development)+'</p></div><strong>NF '+esc(payment.invoice_number||'—')+'</strong></header>'+
    '<div class="payment-invoice-meta"><span>Recebida em '+formatDate(payment.received_at)+'</span><span>Valor bruto '+money(payment.gross_amount)+'</span><span>Imposto '+Number(payment.tax_rate).toLocaleString('pt-BR',{maximumFractionDigits:4})+'%</span><strong>Líquido '+money(payment.net_amount)+'</strong></div>'+
    '<div class="payment-payout-list">'+payoutRecipients.filter(recipient=>recipient.key!=='broker'||payment.broker_name).map(recipient=>renderPayoutRow(payment,recipient)).join('')+'</div>'+
   '</article>').join(''):'<p class="invoice-empty muted">Ainda não há notas recebidas.</p>';
+  if(paymentFocusInvoice!==null){
+   const target=document.getElementById('payment-invoice-'+paymentFocusInvoice);
+   if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.classList.add('invoice-focus-highlight')}
+   paymentFocusInvoice=null;
+  }
  }catch(error){list.textContent=error.message}
 }
 const payoutPending=new Set();
