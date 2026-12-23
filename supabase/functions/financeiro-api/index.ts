@@ -440,12 +440,15 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
             i.broker_paid_at, i.agency_paid_at, i.manager_paid_at, i.director_paid_at,
             i.agency_payout_rate, i.agency_payout_amount,
             s.id AS sale_id, s.broker_id, s.agency_broker_id, s.brokerage_id, s.client_name, s.development, br.name AS brokerage_name,
-            b.name AS broker_name, ab.name AS agency_broker_name
+            b.name AS broker_name, ab.name AS agency_broker_name,
+            manager.name AS manager_name, director.name AS director_name
           FROM financeiro.invoices i
           JOIN financeiro.sales s ON s.id = i.sale_id
           JOIN financeiro.brokerages br ON br.id = s.brokerage_id
           LEFT JOIN financeiro.brokers b ON b.id = s.broker_id
           LEFT JOIN financeiro.brokers ab ON ab.id = s.agency_broker_id
+          LEFT JOIN financeiro.payout_people manager ON manager.role = 'manager' AND manager.brokerage_id = s.brokerage_id
+          LEFT JOIN financeiro.payout_people director ON director.role = 'director' AND director.brokerage_id IS NULL
           WHERE i.paid = TRUE
           ORDER BY i.received_at DESC, i.id DESC`,
       ]);
