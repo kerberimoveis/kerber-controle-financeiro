@@ -83,9 +83,11 @@ test('adiantamento vinculado à nota respeita a participação líquida do benef
   const api = fs.readFileSync(new URL('../supabase/functions/financeiro-api/index.ts', import.meta.url), 'utf8');
   const js = fs.readFileSync(new URL('../public/assets/js/app.js', import.meta.url), 'utf8');
   assert.match(api, /const share=calculatePayoutAmount\(net,rate\)/);
-  assert.match(api, /if\(principal>share\)/);
+  assert.match(api, /if\(principal>available\)/);
+  assert.match(api, /SUM\(principal\).*financeiro\\.advances WHERE invoice_id=/);
   assert.match(api, /gross_amount,i\.tax_rate/);
   assert.match(js, /function advanceInvoiceShare\(person,invoice\)/);
-  assert.match(js, /Sua participação nesta nota:/);
-  assert.match(js, /input\.max=String\(share\)/);
+  assert.match(js, /Sua participação:/);
+  assert.match(js, /function advanceAvailableShare\(person,invoice\)/);
+  assert.match(js, /input\.max=String\(available\)/);
 });
