@@ -841,3 +841,50 @@ main{ width:100%; max-width:none!important; }
 .payment-invoice-status{display:inline-flex;align-items:center;width:max-content;padding:3px 9px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.055em}
 .payment-invoice-status.is-pending{color:#f0cb72;background:rgba(198,154,58,.17);border:1px solid rgba(198,154,58,.45)}
 .payment-invoice-status.is-finalized{color:#7cdda8;background:rgba(41,155,101,.17);border:1px solid rgba(41,155,101,.45)}
+
+
+/* Padronização visual dos filtros interativos em todas as abas. */
+.filter-chip,
+.brokerage-filters button,
+#brokerageFilters button,
+.invoice-status-filter{
+  border:1px solid #51452f;
+  background:#171717;
+  color:#d8d0bf;
+  transition:background .16s,border-color .16s,color .16s,box-shadow .16s;
+}
+.filter-chip:hover,
+.brokerage-filters button:hover,
+#brokerageFilters button:hover,
+.invoice-status-filter:hover{
+  border-color:var(--gold,#c9a34a);
+  background:#292319;
+  color:#fff;
+}
+.filter-chip.active,
+.brokerage-filters button.active,
+#brokerageFilters button.active,
+.invoice-status-filter.active{
+  border-color:var(--gold,#c9a34a)!important;
+  background:rgba(201,163,74,.16)!important;
+  color:#f2d58d!important;
+  box-shadow:inset 0 0 0 1px rgba(201,163,74,.35),0 0 0 1px rgba(201,163,74,.12);
+}
+.filter-options-list .filter-option{
+  border:1px solid transparent;
+  border-radius:6px;
+  transition:background .15s,border-color .15s,color .15s;
+}
+.filter-options-list .filter-option.selected{
+  background:rgba(201,163,74,.14);
+  border-color:#806a3b;
+  color:#f2d58d;
+}
+.filter-options-list .filter-option.selected input{accent-color:var(--gold,#c9a34a)}
+.filter-chip:focus-visible,
+.brokerage-filters button:focus-visible,
+#brokerageFilters button:focus-visible,
+.invoice-status-filter:focus-visible{
+  outline:2px solid var(--gold,#c9a34a);
+  outline-offset:2px;
+}
