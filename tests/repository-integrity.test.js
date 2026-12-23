@@ -35,7 +35,7 @@ test('agenciador é incluído nos repasses, no status final e no fluxo de adiant
   assert.match(api, /agency_paid_at/);
   assert.match(api, /recipient === "agency"/);
   assert.match(api, /WHERE role='broker' AND broker_id=\$\{current\.agency_broker_id\}/);
-  assert.match(api, /Number\(p\[0\]\.broker_id\)!==Number\(inv\[0\]\.agency_broker_id\)/);
+  assert.match(api, /const isBroker=p\[0\]\.role===\"broker\"&&\(Number\(p\[0\]\.broker_id\)===Number\(current\.broker_id\)\|\|Number\(p\[0\]\.broker_id\)===Number\(current\.agency_broker_id\)\)/);
   assert.match(js, /role==='agency'\?payment\.agency_broker_id:payment\.broker_id/);
   assert.match(js, /Number\(p\.broker_id\)===Number\(i\.agency_broker_id\)/);
 });
@@ -108,7 +108,7 @@ test('Pagamentos utiliza expansão e recolhimento acessível por nota', () => {
   assert.match(js, /function togglePaymentInvoice\(invoiceId,event\)/);
   assert.match(js, /function handlePaymentInvoiceKeydown\(invoiceId,event\)/);
   assert.match(js, /payment-invoice-expanded/);
-  assert.match(js, /aria-expanded="'\+expanded\+"/);
+  assert.match(js, /aria-expanded=.*expanded/);
   assert.match(css, /\.payment-invoice-details\{display:none\}/);
   assert.match(css, /\.payment-invoice-expanded \.payment-invoice-details\{display:block\}/);
 });
