@@ -855,9 +855,58 @@ async function loadAdvances(){
   advanceData=await api('advances.list');
   const sel=$('#advancePerson'),previous=sel.value;
   sel.innerHTML='<option value="">Selecione</option>'+advanceData.people.map(p=>'<option value="'+Number(p.id)+'">'+esc(advancePersonLabel(p))+'</option>').join('');
-  sel.value=previous;refreshAdvanceInvoices();renderAdvanceHistory();
- }catch(e){$('#advanceList').textContent=e.message}
+  sel.value=previous;refreshAdvanceInvoices();renderAdvanceOverview();renderAdvanceHistory();
+ }catch(e){$('#advanceOverview').innerHTML='<p class="muted">'+esc(e.message)+'</p>';$('#advanceList').textContent=e.message}
 }
+function advanceFilteredRows(){
+ const personId=$('#advanceHistoryPerson')?.value||'all';
+ const brokerageId=$('#advanceHistoryBrokerage')?.value||'all';
+ const from=$('#advanceHistoryFrom')?.value||'';
+ const to=$('#advanceHistoryTo')?.value||'';
+ return advanceData.advances.filter(a=>
+  (personId==='all'||String(a.person_id)===personId)&&
+  (brokerageId==='all'||String(a.brokerage_id||'')===brokerageId)&&
+  (!from||String(a.created_at).slice(0,10)>=from)&&
+  (!to||String(a.created_at).slice(0,10)<=to)
+ );
+}
+function renderAdvanceOverview(){
+ const rows=advanceData.advances||[];
+ const totalPrincipal=rows.reduce((sum,a)=>sum+Number(a.principal||0),0);
+ const totalContracted=rows.reduce((sum,a)=>sum+Number(a.total||0),0);
+ const totalDeducted=rows.reduce((sum,a)=>sum+Number(a.deducted||0),0);
+ const totalBalance=rows.reduce((sum,a)=>sum+Math.max(0,Number(a.balance||0)),0);
+ const peopleWithBalance=new Set(rows.filter(a=>Number(a.balance)>0.009).map(a=>Number(a.person_id))).size;
+ $('#advanceOverview').innerHTML=
+  '<div class="advance-kpi-grid">'+
+   '<article class="advance-kpi"><span>Total concedido</span><strong>'+money(totalPrincipal)+'</strong><small>Valor efetivamente adiantado</small></article>'+
+   '<article class="advance-kpi"><span>Saldo em aberto</span><strong>'+money(totalBalance)+'</strong><small>Inclui juros previstos no desconto</small></article>'+
+   '<article class="advance-kpi"><span>Já descontado</span><strong>'+money(totalDeducted)+'</strong><small>Abatimentos registrados nos repasses</small></article>'+
+   '<article class="advance-kpi"><span>Beneficiários com saldo</span><strong>'+peopleWithBalance+'</strong><small>'+rows.length+' lançamento(s) no histórico</small></article>'+
+  '</div>'+
+  '<div class="advance-overview-secondary"><span>Total previsto para desconto</span><strong>'+money(totalContracted)+'</strong></div>';
+ const grouped=new Map();
+ for(const a of rows){
+  const id=Number(a.person_id);
+  if(!grouped.has(id))grouped.set(id,{id,name:a.person_name,role:a.role,brokerage:a.brokerage_name||'',principal:0,total:0,deducted:0,balance:0,count:0});
+  const g=grouped.get(id);g.principal+=Number(a.principal||0);g.total+=Number(a.total||0);g.deducted+=Number(a.deducted||0);g.balance+=Math.max(0,Number(a.balance||0));g.count++;
+ }
+ const people=[...grouped.values()].sort((a,b)=>b.balance-a.balance||a.name.localeCompare(b.name,'pt-BR'));
+ $('#advanceBeneficiaries').innerHTML=people.length?people.map(p=>{
+  const paid=p.total>0?Math.min(100,p.deducted/p.total*100):100;
+  const role=p.role==='broker'?'Corretor / agenciador':p.role==='manager'?'Gerente':'Diretor';
+  return '<article class="advance-person-card"><div class="advance-person-heading"><div><strong>'+esc(p.name)+'</strong><small>'+role+(p.brokerage?' · '+esc(p.brokerage):'')+'</small></div><span>'+p.count+' adiantamento(s)</span></div>'+
+   '<div class="advance-person-values"><div><small>Concedido</small><strong>'+money(p.principal)+'</strong></div><div><small>Descontado</small><strong>'+money(p.deducted)+'</strong></div><div><small>Em aberto</small><strong class="advance-open-value">'+money(p.balance)+'</strong></div></div>'+
+   '<div class="advance-progress" role="progressbar" aria-label="Percentual descontado de '+esc(p.name)+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+paid.toFixed(1)+'"><span style="width:'+paid.toFixed(1)+'%"></span></div><small class="advance-progress-caption">'+paid.toLocaleString('pt-BR',{maximumFractionDigits:1})+'% do total previsto já descontado</small></article>';
+ }).join(''):'<p class="muted">Ainda não há adiantamentos registrados.</p>';
+ const brokerageSelect=$('#advanceHistoryBrokerage'),personSelect=$('#advanceHistoryPerson');
+ const oldBrokerage=brokerageSelect.value,oldPerson=personSelect.value;
+ const brokerages=[...new Map(advanceData.people.filter(p=>p.brokerage_id).map(p=>[String(p.brokerage_id),{id:p.brokerage_id,name:p.brokerage_name}])).values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+ brokerageSelect.innerHTML='<option value="all">Todas as imobiliárias</option>'+brokerages.map(b=>'<option value="'+Number(b.id)+'">'+esc(b.name)+'</option>').join('');
+ personSelect.innerHTML='<option value="all">Todos os beneficiários</option>'+advanceData.people.map(p=>'<option value="'+Number(p.id)+'">'+esc(advancePersonLabel(p))+'</option>').join('');
+ brokerageSelect.value=oldBrokerage;personSelect.value=oldPerson;
+}
+
 function advanceInvoiceShare(person,invoice){
  if(!person||!invoice)return 0;
  const net=Math.round((Number(invoice.gross_amount)*(1-Number(invoice.tax_rate)/100)+Number.EPSILON)*100)/100;
@@ -889,8 +938,11 @@ function updateAdvanceShare(){
  else{input.removeAttribute('max');$('#advanceShare').textContent=linked?'Selecione uma nota para consultar sua participação.':'Adiantamento avulso sem vínculo com nota.';}
 }
 function renderAdvanceHistory(){
- $('#advanceList').innerHTML=advanceData.advances.length?advanceData.advances.map(a=>'<article class="panel"><strong>'+esc(a.person_name)+' · '+(a.invoice_id?'Nota Nº '+esc(a.invoice_number):'Avulso')+'</strong><p>Principal: '+money(a.principal)+' · Juros: '+Number(a.interest_rate).toLocaleString('pt-BR')+'% · Total: '+money(a.total)+'</p><p>Descontado: '+money(a.deducted)+' · Saldo: '+money(a.balance)+'</p><small>'+esc(a.note||'')+'</small></article>').join(''):'<p class="muted">Nenhum adiantamento registrado.</p>';
+ const rows=advanceFilteredRows();
+ $('#advanceList').innerHTML=rows.length?'<div class="advance-table-wrap"><table class="advance-history-table"><thead><tr><th>Data</th><th>Beneficiário</th><th>Origem</th><th>Concedido</th><th>Total previsto</th><th>Descontado</th><th>Saldo</th></tr></thead><tbody>'+rows.map(a=>'<tr><td>'+formatDate(a.created_at)+'</td><td><strong>'+esc(a.person_name)+'</strong><small>'+esc(a.brokerage_name||'')+'</small></td><td>'+(a.invoice_id?'Nota Nº '+esc(a.invoice_number||'—')+' · '+esc(a.client_name||''):'Avulso')+'</td><td>'+money(a.principal)+'</td><td>'+money(a.total)+'</td><td>'+money(a.deducted)+'</td><td><strong class="'+(Number(a.balance)>0.009?'advance-open-value':'advance-settled-value')+'">'+money(Math.max(0,Number(a.balance||0)))+'</strong></td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Nenhum adiantamento encontrado para os filtros selecionados.</p>';
 }
+['advanceHistoryPerson','advanceHistoryBrokerage','advanceHistoryFrom','advanceHistoryTo'].forEach(id=>$('#'+id)?.addEventListener('change',renderAdvanceHistory));
+
 async function loadPeopleSettings(){
  try{
   advanceData=await api('advances.list');
