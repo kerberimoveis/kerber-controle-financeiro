@@ -601,7 +601,9 @@ main{ width:100%; max-width:none!important; }
   border-radius:14px;
   background:var(--panel);
   box-sizing:border-box;
+  cursor:pointer;
 }
+.invoice-sale-view:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .invoice-sale-header{
   display:grid;
   grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
@@ -617,6 +619,7 @@ main{ width:100%; max-width:none!important; }
 .invoice-sale-header h2{margin:0 0 6px}
 .invoice-sale-details{
   min-width:0;
+  padding-top:4px;
   text-align:center;
   align-self:flex-start;
 }
@@ -647,16 +650,6 @@ main{ width:100%; max-width:none!important; }
   text-align:center;
   white-space:nowrap;
 }
-.invoice-sale-toggle{
-  padding:6px 10px!important;
-  min-height:30px;
-  border:1px solid var(--gold-border)!important;
-  background:#242424!important;
-  color:var(--gold)!important;
-  font-size:11px!important;
-  white-space:nowrap;
-}
-.invoice-sale-toggle:hover{border-color:var(--gold)!important}
 .invoice-notes-grid{
   display:none;
   grid-template-columns:repeat(2,minmax(0,1fr));
@@ -702,6 +695,9 @@ main{ width:100%; max-width:none!important; }
   font-size:12px;
 }
 .invoice-note-status{margin-bottom:12px}
+.invoice-status-save-feedback{margin-top:7px;color:var(--gold);font-size:12px}
+.invoice-status-save-feedback:empty{display:none}
+.invoice-status-save-feedback.error{color:#ff8585}
 .invoice-note-status select,.invoice-emission-fields input,.invoice-payment-confirmation input{
   width:100%;
   min-width:0;

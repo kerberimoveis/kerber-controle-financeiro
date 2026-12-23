@@ -111,19 +111,20 @@ f.elements.gvv.value=s.gvv??'';f.elements.commissionRate.value=s.commission_rate
 $('#saleFormTitle').textContent='Editar venda';$('#saleSubmitButton').textContent='Salvar alterações';$('#cancelSaleEdit').classList.remove('hidden');$('#saleMessage').textContent='Editando venda #'+s.id;showTab('new')}
 function cancelSaleEdit(){const f=$('#saleForm');f.reset();delete f.dataset.editId;$('#saleFormTitle').textContent='Cadastro de venda';$('#saleSubmitButton').textContent='Salvar venda';$('#cancelSaleEdit').classList.add('hidden');$('#saleMessage').textContent='';saleEditMode=false;$('#toggleSaleEdit').textContent='Editar';$('#salesTable').classList.remove('editing-sales');showTab('sales')}
 
-const invoiceStatusLabels={aguardando_pedido:'Aguardando pedido',aguardando_emissao:'Aguardando emissão',aguardando_pagamento:'Aguardando pagamento',aguardando_repasse:'Aguardando repasse',finalizado:'Finalizado'};
-function toggleInvoiceSale(saleId){
+const invoiceStatusLabels={aguardando_pedido:'Aguardando pedido',pedido_recebido:'Pedido recebido',nota_emitida:'Nota emitida',aguardando_pagamento:'Aguardando pagamento',aguardando_repasse:'Aguardando repasse',finalizado:'Finalizado'};
+function toggleInvoiceSale(saleId,event){
+ if(event?.target.closest('button,input,select,textarea,a,label,form'))return;
  const saleView=document.querySelector('#invoice-sale-'+saleId);
  if(!saleView)return;
- const expanded=expandedInvoiceSales.has(saleId);
- if(expanded)expandedInvoiceSales.delete(saleId);else expandedInvoiceSales.add(saleId);
- const isExpanded=!expanded;
+ const isExpanded=!saleView.classList.contains('invoice-sale-expanded');
+ if(isExpanded)expandedInvoiceSales.add(saleId);else expandedInvoiceSales.delete(saleId);
  saleView.classList.toggle('invoice-sale-expanded',isExpanded);
- const button=saleView.querySelector('.invoice-sale-toggle');
- if(button){
-  button.textContent=isExpanded?'Recolher detalhes':'Ver detalhes';
-  button.setAttribute('aria-expanded',String(isExpanded));
- }
+ saleView.setAttribute('aria-expanded',String(isExpanded));
+}
+function handleInvoiceSaleKeydown(saleId,event){
+ if(event.target!==event.currentTarget||!['Enter',' '].includes(event.key))return;
+ event.preventDefault();
+ toggleInvoiceSale(saleId,event);
 }
 function invoiceNoteView(sale,slot){
  const inv=(sale.invoices||[]).find(item=>Number(item.slot)===slot);
@@ -139,20 +140,20 @@ function invoiceNoteView(sale,slot){
  const gross=Number.isFinite(grossValue)&&inv.gross!=null?grossValue.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'';
  const tax=Number.isFinite(taxValue)&&inv.taxRate!=null?taxValue.toLocaleString('pt-BR',{maximumFractionDigits:4})+'%':'';
  const net=inv.net==null?'—':money(inv.net);
- const statusOrder=['aguardando_pedido','aguardando_emissao','aguardando_pagamento'];
+ const statusOrder=['aguardando_pedido','pedido_recebido','nota_emitida','aguardando_pagamento'];
  const currentIndex=statusOrder.indexOf(inv.status);
  const statusOptions=inv.paid
   ?[[inv.status,invoiceStatusLabels[inv.status]||inv.status]]
-  :Object.entries(invoiceStatusLabels).filter(([key])=>statusOrder.indexOf(key)>=currentIndex&&statusOrder.indexOf(key)<=Math.min(currentIndex+1,2));
+  :statusOrder.filter((_,index)=>index>=currentIndex).map(key=>[key,invoiceStatusLabels[key]]);
  return '<article class="invoice-note" id="invoice-card-'+inv.id+'" data-invoice-slot="'+slot+'">'+
   '<header><div><span>Nota '+slot+'</span><small>'+esc(invoiceStatusLabels[inv.status]||'Aguardando pedido')+'</small></div>'+ (inv.number?'<strong>NF '+esc(inv.number)+'</strong>':'')+'</header>'+
-  '<form onsubmit="saveInvoice(event,'+inv.id+')">'+
-   '<div class="invoice-note-status"><label>Status<select name="status" '+disabled+' onchange="toggleInvoiceFields(this)">'+statusOptions.map(([key,label])=>'<option value="'+key+'" '+(inv.status===key?'selected':'')+'>'+label+'</option>').join('')+'</select></label></div>'+
-   '<div class="invoice-emission-fields '+(inv.status==='aguardando_pagamento'?'':'hidden')+'">'+
-    '<label>Data NF<input name="date" type="date" value="'+date+'" '+disabled+'></label>'+
-    '<label>Nº NF<input name="number" value="'+esc(inv.number||'')+'" '+disabled+'></label>'+
-    '<label>Valor NF (R$)<input name="gross" type="text" inputmode="decimal" data-invoice-format="brl" placeholder="R$ 0,00" value="'+gross+'" '+disabled+'></label>'+
-    '<label>Imposto NF (%)<input name="taxRate" type="text" inputmode="decimal" data-invoice-format="percent" placeholder="0%" value="'+tax+'" '+disabled+'></label>'+
+  '<form data-invoice-id="'+inv.id+'" onsubmit="saveInvoice(event,'+inv.id+')">'+
+   '<div class="invoice-note-status"><label>Status<select name="status" data-saved-status="'+inv.status+'" '+disabled+' onchange="saveInvoiceStatus(this)">'+statusOptions.map(([key,label])=>'<option value="'+key+'" '+(inv.status===key?'selected':'')+'>'+label+'</option>').join('')+'</select></label><div class="invoice-status-save-feedback" aria-live="polite"></div></div>'+
+   '<div class="invoice-emission-fields '+(['nota_emitida','aguardando_pagamento'].includes(inv.status)?'':'hidden')+'">'+
+    '<label>Data NF<input name="date" type="date" value="'+date+'" '+disabled+' onchange="retryInvoiceStatus(this.form)"></label>'+
+    '<label>Nº NF<input name="number" value="'+esc(inv.number||'')+'" '+disabled+' onchange="retryInvoiceStatus(this.form)"></label>'+
+    '<label>Valor NF (R$)<input name="gross" type="text" inputmode="decimal" data-invoice-format="brl" placeholder="R$ 0,00" value="'+gross+'" '+disabled+' onchange="retryInvoiceStatus(this.form)"></label>'+
+    '<label>Imposto NF (%)<input name="taxRate" type="text" inputmode="decimal" data-invoice-format="percent" placeholder="0%" value="'+tax+'" '+disabled+' onchange="retryInvoiceStatus(this.form)"></label>'+
     '<div class="invoice-net-view"><span>Valor líquido</span><strong>'+net+'</strong></div>'+
    '</div>'+
    (inv.paid
@@ -174,8 +175,89 @@ function showInvoiceStatusFeedback(message, isError=false){
  clearTimeout(showInvoiceStatusFeedback.timer);
  showInvoiceStatusFeedback.timer=setTimeout(()=>toast.classList.remove('visible'),3500);
 }
-function toggleInvoiceFields(select){const form=select?.closest('form');const fields=form?.querySelector('.invoice-emission-fields');if(fields)fields.classList.toggle('hidden',select.value!=='aguardando_pagamento');
- if(select){select.dataset.statusChanged='true';showInvoiceStatusFeedback('Status selecionado: '+(invoiceStatusLabels[select.value]||select.value)+'. Salve a nota para confirmar.');}
+function toggleInvoiceFields(select){
+ const form=select?.closest('form');
+ const fields=form?.querySelector('.invoice-emission-fields');
+ if(fields)fields.classList.toggle('hidden',!['nota_emitida','aguardando_pagamento'].includes(select.value));
+}
+function setInvoiceStatusSaveFeedback(form,message,error=false){
+ const feedback=form?.querySelector('.invoice-status-save-feedback');
+ if(!feedback)return;
+ feedback.textContent=message;
+ feedback.classList.toggle('error',error);
+}
+function getInvoiceFormData(form){
+ const values=Object.fromEntries(new FormData(form));
+ for(const [name,format] of [['gross','brl'],['taxRate','percent']]){
+  const field=form.elements[name];
+  if(!field)continue;
+  const number=parseSaleNumber(field.value);
+  if(field.value.trim()&&(!Number.isFinite(number)||number<0||(format==='percent'&&number>100))){
+   field.setCustomValidity(format==='percent'?'Informe um imposto entre 0 e 100%.':'Informe um valor válido em reais.');
+   field.reportValidity();
+   return null;
+  }
+  field.setCustomValidity('');
+  values[name]=field.value.trim()?number:'';
+ }
+ return values;
+}
+function invoiceStatusHasRequiredData(form,status){
+ if(!['nota_emitida','aguardando_pagamento'].includes(status))return true;
+ const {date,number,gross,taxRate}=Object.fromEntries(new FormData(form));
+ return Boolean(date&&String(number||'').trim()&&String(gross||'').trim()&&String(taxRate||'').trim());
+}
+async function saveInvoiceStatus(select){
+ const form=select?.closest('form');
+ if(!form)return;
+ toggleInvoiceFields(select);
+ const status=select.value;
+ select.dataset.pendingStatus=status;
+ if(!invoiceStatusHasRequiredData(form,status)){
+  setInvoiceStatusSaveFeedback(form,'Preencha data, número, valor e imposto para salvar este status.');
+  return;
+ }
+ await persistInvoiceStatus(form,select,status);
+}
+async function retryInvoiceStatus(form){
+ const select=form?.elements.status;
+ const status=select?.dataset.pendingStatus;
+ if(status&&invoiceStatusHasRequiredData(form,status)){
+  await persistInvoiceStatus(form,select,status);
+ }
+}
+async function persistInvoiceStatus(form,select,status){
+ const id=Number(form.dataset.invoiceId);
+ if(!id||invoicePending.has(id))return;
+ const values=getInvoiceFormData(form);
+ if(!values)return;
+ values.status=status;
+ const saleId=sales.find(s=>(s.invoices||[]).some(i=>Number(i.id)===id))?.id;
+ invoicePending.add(id);
+ const controls=[...form.querySelectorAll('input,select,button')];
+ controls.forEach(control=>{
+  control.dataset.statusSaveWasDisabled=String(control.disabled);
+  control.disabled=true;
+ });
+ setInvoiceStatusSaveFeedback(form,'Salvando status…');
+ try{
+  await api('invoices.update',{invoiceId:id,invoice:values});
+  if(saleId)invoiceFocus={saleId,invoiceId:id};
+  await refreshInvoiceViews(saleId);
+ }catch(error){
+  select.value=select.dataset.savedStatus;
+  delete select.dataset.pendingStatus;
+  toggleInvoiceFields(select);
+  setInvoiceStatusSaveFeedback(form,error.message,true);
+ }finally{
+  invoicePending.delete(id);
+  controls.forEach(control=>{
+   if(control.isConnected){
+    control.disabled=control.dataset.statusSaveWasDisabled==='true';
+    delete control.dataset.statusSaveWasDisabled;
+   }
+  });
+ }
 }
 const invoiceCreating = new Set();
 async function createInvoice(saleId,slot){
@@ -218,24 +300,12 @@ async function refreshInvoiceViews(saleId){
 }
 async function saveInvoice(event,id){
  event.preventDefault();if(invoicePending.has(id))return;
- const f=Object.fromEntries(new FormData(event.target));
- for(const [name,format] of [['gross','brl'],['taxRate','percent']]){
-  const field=event.target.elements[name];
-  if(!field)continue;
-  const n=parseSaleNumber(field.value);
-  if(field.value.trim()&&(!Number.isFinite(n)||n<0||(format==='percent'&&n>100))){
-   field.setCustomValidity(format==='percent'?'Informe um imposto entre 0 e 100%.':'Informe um valor válido em reais.');
-   field.reportValidity();
-   return;
-  }
-  f[name]=field.value.trim()?n:'';
- }
- const statusChanged=event.target.elements.status?.dataset.statusChanged==='true';
+ const f=getInvoiceFormData(event.target);
+ if(!f)return;
  const saleId=sales.find(s=>(s.invoices||[]).some(i=>Number(i.id)===Number(id)))?.id;
  invoicePending.add(id);invoiceActionBusy(id,true,'Salvando nota…');
  try{
    await api('invoices.update',{invoiceId:id,invoice:f});
-   if(statusChanged)showInvoiceStatusFeedback('Status da nota alterado com sucesso: '+(invoiceStatusLabels[f.status]||f.status)+'.');
    if(saleId)invoiceFocus={saleId,invoiceId:id};
    await refreshInvoiceViews(saleId);
  }catch(e){alert(e.message)}
@@ -350,10 +420,10 @@ async function loadInvoiceControl(force=true){try{
    const note2=(s.invoices||[]).find(i=>Number(i.slot)===2);
    const show1=invoiceStatusFilter==='all'||note1?.status===invoiceStatusFilter;
    const show2=invoiceStatusFilter==='all'||note2?.status===invoiceStatusFilter;
-   return '<section class="invoice-sale-view'+(saleExpanded?' invoice-sale-expanded':'')+'" id="invoice-sale-'+s.id+'">'+
+   return '<section class="invoice-sale-view'+(saleExpanded?' invoice-sale-expanded':'')+'" id="invoice-sale-'+s.id+'" role="region" tabindex="0" aria-label="Notas fiscais de '+esc(s.client_name)+'" aria-expanded="'+saleExpanded+'" onclick="toggleInvoiceSale('+s.id+',event)" onkeydown="handleInvoiceSaleKeydown('+s.id+',event)">'+
      '<header class="invoice-sale-header">'+
         '<div class="invoice-sale-details"><h2>'+esc(s.client_name)+'</h2><p>'+esc(s.brokerage_name)+' · '+esc(s.broker_name||'Corretor não informado')+' · '+esc(s.builder_name||'Construtora não informada')+' · '+esc(s.development)+'</p></div>'+
-      '<div class="invoice-sale-actions"><span>'+ (s.invoices||[]).length+'/2 notas cadastradas</span><button type="button" class="invoice-sale-toggle" aria-expanded="'+saleExpanded+'" onclick="toggleInvoiceSale('+s.id+')">'+(saleExpanded?'Recolher detalhes':'Ver detalhes')+'</button></div>'+
+      '<div class="invoice-sale-actions"><span>'+ (s.invoices||[]).length+'/2 notas cadastradas</span></div>'+
      '</header>'+
      '<div class="invoice-notes-grid">'+
       (show1?'<div class="invoice-note-slot">'+invoiceNoteView(s,1)+'</div>':'')+
@@ -364,7 +434,28 @@ async function loadInvoiceControl(force=true){try{
  setupInvoiceNumberFields($('#invoiceControlList'));
  if(focus){const target=focus.invoiceId?document.getElementById('invoice-card-'+focus.invoiceId):document.getElementById('invoice-sale-'+focus.saleId);if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.classList.add('invoice-focus-highlight')}invoiceFocus=null}
  }catch(e){$('#invoiceControlList').textContent=e.message}}
-async function loadHome(force=true){try{if(force||!salesLoaded){sales=await api('sales.list');salesLoaded=true}renderHomeBrokerageFilters();const dateFrom=$('#homeDateFrom')?.value||'',dateTo=$('#homeDateTo')?.value||'';const filtered=sales.filter(s=>multiMatches('homeBrokerage',s.brokerage_id)&&(!dateFrom||String(s.signature_date||'').slice(0,10)>=dateFrom)&&(!dateTo||String(s.signature_date||'').slice(0,10)<=dateTo)&&multiMatches('homeBuilder',s.builder_id)&&multiMatches('homeBroker',s.broker_id));const invoices=filtered.flatMap(s=>(s.invoices||[]));const gross=filtered.reduce((sum,s)=>sum+Number(s.gross_commission_override??(Number(s.gvv||0)*Number(s.commission_rate||0)/100)),0);const net=filtered.reduce((sum,s)=>sum+Number(s.gross_commission_override??(Number(s.gvv||0)*Number(s.commission_rate||0)/100))*(1-Number(s.expected_tax_rate||0)/100),0);const paid=invoices.filter(i=>i.paid);const pending=invoices.filter(i=>!i.paid&&i.date);const summary={sales_count:filtered.length,gross_expected:gross,net_expected:net,paid_gross:paid.reduce((sum,i)=>sum+Number(i.gross||0),0),paid_net:paid.reduce((sum,i)=>sum+Number(i.net||0),0),pending_invoices:pending.length};const items=[['Vendas cadastradas',summary.sales_count],['Comissão bruta prevista',money(summary.gross_expected)],['Comissão líquida prevista',money(summary.net_expected)],['Notas aguardando pagamento',summary.pending_invoices],['Total bruto recebido',money(summary.paid_gross)],['Total líquido recebido',money(summary.paid_net)]];$('#summary').innerHTML=items.map(([a,b])=>'<div class="card"><small>'+a+'</small><b>'+b+'</b></div>').join('');$('#recent').innerHTML=filtered.slice(0,5).map(s=>'<p>'+esc(s.client_name)+' <span class="muted">· '+esc(s.brokerage_name)+' · '+money(s.gvv)+'</span></p>').join('')||'Nenhuma venda encontrada para os filtros selecionados.'}catch(e){$('#recent').textContent=e.message;console.error(e)}}
+async function loadHome(force=true){
+ try{
+  if(force||!salesLoaded){sales=await api('sales.list');salesLoaded=true}
+  renderHomeBrokerageFilters();
+  const dateFrom=$('#homeDateFrom')?.value||'',dateTo=$('#homeDateTo')?.value||'';
+  const filtered=sales.filter(s=>multiMatches('homeBrokerage',s.brokerage_id)&&(!dateFrom||String(s.signature_date||'').slice(0,10)>=dateFrom)&&(!dateTo||String(s.signature_date||'').slice(0,10)<=dateTo)&&multiMatches('homeBuilder',s.builder_id)&&multiMatches('homeBroker',s.broker_id));
+  const invoices=filtered.flatMap(s=>(s.invoices||[]));
+  const netExpected=filtered.reduce((sum,s)=>sum+Number(s.gross_commission_override??(Number(s.gvv||0)*Number(s.commission_rate||0)/100))*(1-Number(s.expected_tax_rate||0)/100),0);
+  const pendingInvoices=invoices.filter(i=>!i.paid&&i.date);
+  const pendingCommission=invoices.filter(i=>i.status==='aguardando_pagamento').reduce((sum,i)=>sum+Number(i.gross||0),0);
+  const currentMonth=localDateISO().slice(0,7);
+  const salesThisMonth=filtered.filter(s=>String(s.signature_date||'').slice(0,7)===currentMonth).length;
+  const items=[
+   ['Vendas esse mês',salesThisMonth],
+   ['Comissão líquida prevista',money(netExpected)],
+   ['Notas aguardando pagamento',pendingInvoices.length],
+   ['Comissão aguardando pagamento',money(pendingCommission)]
+  ];
+  $('#summary').innerHTML=items.map(([a,b])=>'<div class="card"><small>'+a+'</small><b>'+b+'</b></div>').join('');
+  $('#recent').innerHTML=filtered.slice(0,5).map(s=>'<p>'+esc(s.client_name)+' <span class="muted">· '+esc(s.brokerage_name)+' · '+money(s.gvv)+'</span></p>').join('')||'Nenhuma venda encontrada para os filtros selecionados.'
+ }catch(e){$('#recent').textContent=e.message;console.error(e)}
+}
 let inactivityTimer=null, inactivityListenersBound=false;
 function startSessionTimeout(){
  const reset=()=>{if(inactivityTimer)clearTimeout(inactivityTimer);const minutes=Math.max(5,Math.min(1440,Number(settingsCache.session_timeout_minutes)||60));inactivityTimer=setTimeout(async()=>{await supabaseClient.auth.signOut();alert('Sua sessão foi encerrada por inatividade. Entre novamente.');location.reload()},minutes*60000)};

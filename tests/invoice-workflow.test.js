@@ -2,6 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { calculateInvoiceNet, validateInvoiceUpdate, INVOICE_STATUSES } from '../lib/invoices.js';
+import { canAdvanceInvoiceStatus } from '../supabase/functions/_shared/invoices.js';
+
+test('permite avançar etapas da nota sem permitir retrocesso', () => {
+  assert.equal(canAdvanceInvoiceStatus('aguardando_pedido', 'aguardando_pagamento'), true);
+  assert.equal(canAdvanceInvoiceStatus('pedido_recebido', 'nota_emitida'), true);
+  assert.equal(canAdvanceInvoiceStatus('nota_emitida', 'pedido_recebido'), false);
+  assert.equal(canAdvanceInvoiceStatus('status_invalido', 'aguardando_pedido'), false);
+});
 
 test('renderiza as duas notas em uma nova estrutura visual independente', () => {
   const js = fs.readFileSync(new URL('../public/assets/js/app.js', import.meta.url), 'utf8');
