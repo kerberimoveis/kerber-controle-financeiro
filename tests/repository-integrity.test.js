@@ -38,6 +38,22 @@ test('venda nova recebe as duas posições de nota sem depender de trigger inexi
   assert.match(api, /VALUES\s*\(\$\{inserted\[0\]\.id\}, 1, 'aguardando_pedido'\), \(\$\{inserted\[0\]\.id\}, 2, 'aguardando_pedido'\)/);
 });
 
+test('protege o beneficiário de venda depois de existir histórico de pagamentos ou adiantamentos', () => {
+  const start = api.indexOf('case "sales.update"');
+  const end = api.indexOf('case "sales.delete"', start);
+  const update = api.slice(start, end);
+  assert.match(update, /SELECT brokerage_id, broker_id, agency_broker_id FROM financeiro\.sales WHERE id = \$\{id\} FOR UPDATE/);
+  assert.match(update, /paid OR broker_paid_at IS NOT NULL OR manager_paid_at IS NOT NULL OR director_paid_at IS NOT NULL/);
+  assert.match(update, /JOIN financeiro\.invoices i ON i\.id = a\.invoice_id/);
+  assert.match(update, /Não é possível trocar a imobiliária, corretor ou agenciador/);
+});
+
+test('serializa a criação de adiantamento com os repasses do mesmo beneficiário', () => {
+  const start = api.indexOf('case "advances.create"');
+  const end = api.indexOf('case "payments.list"', start);
+  assert.match(api.slice(start, end), /SELECT \* FROM financeiro\.payout_people WHERE id=\$\{personId\} FOR UPDATE/);
+});
+
 test('remoção de vendas protege notas recebidas e adiantamentos já vinculados', () => {
   const deletion = api.slice(api.indexOf('case "sales.delete"'), api.indexOf('case "sales.setCefSigned"'));
   assert.match(deletion, /invoice\.paid/);
