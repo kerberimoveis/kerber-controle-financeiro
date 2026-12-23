@@ -858,13 +858,35 @@ async function loadAdvances(){
   sel.value=previous;refreshAdvanceInvoices();renderAdvanceHistory();
  }catch(e){$('#advanceList').textContent=e.message}
 }
+function advanceInvoiceShare(person,invoice){
+ if(!person||!invoice)return 0;
+ const net=Math.round((Number(invoice.gross_amount)*(1-Number(invoice.tax_rate)/100)+Number.EPSILON)*100)/100;
+ const rates=advanceData.rates||{broker:45,manager:5,director:2.5};
+ let rate=0;
+ if(person.role==='manager')rate=Number(rates.manager);
+ else if(person.role==='director')rate=Number(rates.director);
+ else if(person.role==='broker'&&Number(person.broker_id)===Number(invoice.agency_broker_id)&&invoice.agency_broker_id!=null)rate=16.6667;
+ else if(person.role==='broker'&&invoice.agency_broker_id!=null)rate=33.3333;
+ else if(person.role==='broker')rate=Number(rates.broker);
+ return Math.round((net*rate/100+Number.EPSILON)*100)/100;
+}
 function refreshAdvanceInvoices(){
  const p=advanceData.people.find(x=>Number(x.id)===Number($('#advancePerson').value));
  const sel=$('#advanceInvoice'),old=sel.value;
  const rows=advanceData.invoices.filter(i=>p&&(p.role==='director'||(p.role==='manager'&&Number(p.brokerage_id)===Number(i.brokerage_id))||(p.role==='broker'&&(Number(p.broker_id)===Number(i.broker_id)||Number(p.broker_id)===Number(i.agency_broker_id)))));
- sel.innerHTML='<option value="">Selecione a nota</option>'+rows.map(i=>'<option value="'+Number(i.id)+'">Nota Nº '+esc(i.invoice_number)+' · '+esc(i.client_name)+'</option>').join('');
+ sel.innerHTML='<option value="">Selecione a nota</option>'+rows.map(i=>'<option value="'+Number(i.id)+'">Nota Nº '+esc(i.invoice_number)+' · '+esc(i.client_name)+' · Sua participação: '+money(advanceInvoiceShare(p,i))+'</option>').join('');
  sel.value=old;
  const linked=$('#advanceType').value==='invoice';$('#advanceInvoiceField').classList.toggle('hidden',!linked);sel.required=linked;sel.disabled=!linked;
+ updateAdvanceShare();
+}
+function updateAdvanceShare(){
+ const p=advanceData.people.find(x=>Number(x.id)===Number($('#advancePerson').value));
+ const invoice=advanceData.invoices.find(i=>Number(i.id)===Number($('#advanceInvoice').value));
+ const linked=$('#advanceType').value==='invoice';
+ const share=linked?advanceInvoiceShare(p,invoice):null;
+ const input=$('#advancePrincipal');
+ if(linked&&invoice){input.max=String(share);$('#advanceShare').textContent='Sua participação nesta nota: '+money(share)+'. O adiantamento não pode ultrapassar esse valor.';}
+ else{input.removeAttribute('max');$('#advanceShare').textContent=linked?'Selecione uma nota para consultar sua participação.':'Adiantamento avulso sem vínculo com nota.';}
 }
 function renderAdvanceHistory(){
  $('#advanceList').innerHTML=advanceData.advances.length?advanceData.advances.map(a=>'<article class="panel"><strong>'+esc(a.person_name)+' · '+(a.invoice_id?'Nota Nº '+esc(a.invoice_number):'Avulso')+'</strong><p>Principal: '+money(a.principal)+' · Juros: '+Number(a.interest_rate).toLocaleString('pt-BR')+'% · Total: '+money(a.total)+'</p><p>Descontado: '+money(a.deducted)+' · Saldo: '+money(a.balance)+'</p><small>'+esc(a.note||'')+'</small></article>').join(''):'<p class="muted">Nenhum adiantamento registrado.</p>';
@@ -878,11 +900,13 @@ async function loadPeopleSettings(){
 }
 $('#advancePerson').addEventListener('change',refreshAdvanceInvoices);
 $('#advanceType').addEventListener('change',refreshAdvanceInvoices);
+$('#advanceInvoice').addEventListener('change',updateAdvanceShare);
 function updateAdvanceTotal(){const v=Number($('#advancePrincipal').value),r=Number($('#advanceRate').value);$('#advanceTotal').textContent=money(v*(1+r/100))}
 $('#advancePrincipal').addEventListener('input',updateAdvanceTotal);
+$('#advancePerson').addEventListener('change',()=>{refreshAdvanceInvoices();});
 $('#advanceRate').addEventListener('input',updateAdvanceTotal);
 $('#advanceForm').addEventListener('submit',async e=>{
  e.preventDefault();const b=e.currentTarget.querySelector('button'),msg=$('#advanceMessage');b.disabled=true;
- try{await api('advances.create',{personId:Number($('#advancePerson').value),invoiceId:$('#advanceType').value==='invoice'?Number($('#advanceInvoice').value):null,principal:Number($('#advancePrincipal').value),rate:Number($('#advanceRate').value),note:$('#advanceNote').value});e.currentTarget.reset();updateAdvanceTotal();await loadAdvances();msg.textContent='Adiantamento salvo com sucesso.';paymentCache=null}
+ try{const linked=$('#advanceType').value==='invoice',p=advanceData.people.find(x=>Number(x.id)===Number($('#advancePerson').value)),inv=advanceData.invoices.find(x=>Number(x.id)===Number($('#advanceInvoice').value));if(linked&&(!inv||Number($('#advancePrincipal').value)>advanceInvoiceShare(p,inv)))throw new Error('O valor informado ultrapassa a participação deste beneficiário na nota.');await api('advances.create',{personId:Number($('#advancePerson').value),invoiceId:linked?Number($('#advanceInvoice').value):null,principal:Number($('#advancePrincipal').value),rate:Number($('#advanceRate').value),note:$('#advanceNote').value});e.currentTarget.reset();updateAdvanceTotal();await loadAdvances();msg.textContent='Adiantamento salvo com sucesso.';paymentCache=null}
  catch(err){msg.textContent=err.message}finally{b.disabled=false}
 });
