@@ -369,10 +369,10 @@ async function markInvoicePaid(event,id){
  finally{invoicePending.delete(id);if(button?.isConnected){button.disabled=false;button.textContent='Confirmar recebimento'}}
 }
 const payoutRecipients=[
- {key:'broker',label:'Corretor',rateKey:'broker_payout_rate',paidField:'broker_paid_at',amountField:'broker_payout_amount'},
- {key:'agency',label:'Agenciador',rateKey:'agency_payout_rate',paidField:'agency_paid_at',amountField:'agency_payout_amount'},
- {key:'manager',label:'Gerente',rateKey:'manager_payout_rate',paidField:'manager_paid_at',amountField:'manager_payout_amount'},
- {key:'director',label:'Diretor',rateKey:'director_payout_rate',paidField:'director_paid_at',amountField:'director_payout_amount'}
+ {key:'broker',label:'Corretor',paidField:'broker_paid_at',amountField:'broker_payout_amount'},
+ {key:'agency',label:'Agenciador',paidField:'agency_paid_at',amountField:'agency_payout_amount'},
+ {key:'manager',label:'Gerente',paidField:'manager_paid_at',amountField:'manager_payout_amount'},
+ {key:'director',label:'Diretor',paidField:'director_paid_at',amountField:'director_payout_amount'}
 ];
 let paymentFocusInvoice=null;
 function openPaymentInvoice(invoiceId){paymentFocusInvoice=Number(invoiceId);showTab('payments')}
