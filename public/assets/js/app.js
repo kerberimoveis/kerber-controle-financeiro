@@ -130,8 +130,8 @@ function invoiceNoteView(sale,slot){
  const inv=(sale.invoices||[]).find(item=>Number(item.slot)===slot);
  if(!inv){
   return '<article class="invoice-note invoice-note-empty" data-invoice-slot="'+slot+'">'+
-   '<header><div><span>Nota '+slot+'</span><small>Ainda não cadastrada</small></div></header>'+
-   '<button type="button" onclick="createInvoice('+sale.id+','+slot+')">Adicionar nota '+slot+'</button></article>';
+   '<header><div><span>Nota aguardando número</span><small>Ainda não cadastrada</small></div></header>'+
+   '<button type="button" onclick="createInvoice('+sale.id+','+slot+')">Adicionar nota</button></article>';
  }
  const locked=inv.paid||inv.status==='aguardando_pagamento';
  const disabled=locked?'disabled':'';
@@ -147,7 +147,7 @@ function invoiceNoteView(sale,slot){
   ?[[inv.status,invoiceStatusLabels[inv.status]||inv.status]]
   :statusOrder.filter((_,index)=>index>=currentIndex&&index<=currentIndex+1).map(key=>[key,invoiceStatusLabels[key]]);
  return '<article class="invoice-note" id="invoice-card-'+inv.id+'" data-invoice-slot="'+slot+'">'+
-  '<header><div><span>Nota '+slot+'</span><small>'+esc(invoiceStatusLabels[inv.status]||'Aguardando pedido')+'</small></div>'+ (inv.number?'<strong>NF '+esc(inv.number)+'</strong>':'')+'</header>'+
+  '<header><div><span>'+(inv.number?'Nota Nº '+esc(inv.number):'Nota aguardando número')+'</span><small>'+esc(invoiceStatusLabels[inv.status]||'Aguardando pedido')+'</small></div>'+'</header>'+
   '<form data-invoice-id="'+inv.id+'" onsubmit="saveInvoice(event,'+inv.id+')">'+
    '<div class="invoice-note-status"><label>Status<select name="status" data-saved-status="'+inv.status+'" '+disabled+' onchange="saveInvoiceStatus(this)">'+statusOptions.map(([key,label])=>'<option value="'+key+'" '+(inv.status===key?'selected':'')+'>'+label+'</option>').join('')+'</select></label><div class="invoice-status-save-feedback" aria-live="polite"></div></div>'+
    '<div class="invoice-emission-fields '+(['aguardando_pagamento'].includes(inv.status)?'':'hidden')+'">'+
@@ -162,7 +162,7 @@ function invoiceNoteView(sale,slot){
       (inv.status==='aguardando_repasse'
        ?'<button type="button" class="invoice-payment-link" onclick="openPaymentInvoice('+inv.id+')">Ir para esta nota em Pagamentos</button>'
        :'')+'</div>'
-    :locked?'<p class="muted">Nota salva. Dados bloqueados para edição.</p>':'<footer class="invoice-note-actions"><button type="submit">Salvar nota</button>'+ (slot===2?'<button type="button" class="invoice-delete-button" onclick="deleteInvoice('+inv.id+','+slot+')">Excluir nota</button>':'')+'</footer>')+
+    :locked?' ':'<footer class="invoice-note-actions"><button type="submit">Salvar nota</button>'+ (slot===2?'<button type="button" class="invoice-delete-button" onclick="deleteInvoice('+inv.id+','+slot+')">Excluir nota</button>':'')+'</footer>')+
   '</form>'+
   (!inv.paid&&inv.status==='aguardando_pagamento'&&inv.date&&inv.number&&inv.gross!=null&&inv.taxRate!=null
    ?'<form class="invoice-payment-confirmation" onsubmit="markInvoicePaid(event,'+inv.id+')"><label>Data de recebimento<input name="receivedAt" type="date"></label><button type="submit" class="confirm-payment-button">Confirmar recebimento</button></form>'
@@ -285,14 +285,14 @@ async function createInvoice(saleId,slot){
  invoiceCreating.add(key);
  const button=document.activeElement;
  if(button instanceof HTMLButtonElement)button.disabled=true;
- showInvoiceStatusFeedback('Adicionando nota '+slot+'...');
+ showInvoiceStatusFeedback('Adicionando nota...');
  try{
   await api('invoices.create',{saleId,slot});
   invoiceFocus={saleId};
-  showInvoiceStatusFeedback('Nota '+slot+' adicionada com sucesso.');
+  showInvoiceStatusFeedback('Nota adicionada com sucesso.');
   await Promise.all([loadInvoiceControl(),loadSales()]);
  }catch(e){
-  showInvoiceStatusFeedback('Não foi possível adicionar a nota '+slot+'.');
+  showInvoiceStatusFeedback('Não foi possível adicionar a nota.');
   alert(e.message);
  }finally{
   invoiceCreating.delete(key);
@@ -331,7 +331,7 @@ async function saveInvoice(event,id){
  finally{invoicePending.delete(id);invoiceActionBusy(id,false)}
 }
 async function deleteInvoice(id,slot){
- if(invoicePending.has(id)||!confirm('Excluir permanentemente a nota fiscal '+slot+'? Esta ação não poderá ser desfeita.'))return;
+ if(invoicePending.has(id)||!confirm('Excluir permanentemente esta nota? Esta ação não poderá ser desfeita.'))return;
  const saleId=sales.find(s=>(s.invoices||[]).some(i=>Number(i.id)===Number(id)))?.id;
  invoicePending.add(id);invoiceActionBusy(id,true,'Excluindo nota…');
  try{
@@ -371,7 +371,7 @@ async function loadPayments(){
   const {payments=[]}=await api('payments.list');
   $('#paymentSummary').innerHTML='<div class="card"><small>Notas recebidas</small><b>'+payments.length+'</b></div><div class="card"><small>Total líquido recebido</small><b>'+money(payments.reduce((sum,p)=>sum+Number(p.net_amount||0),0))+'</b></div>';
   list.innerHTML=payments.length?payments.map(payment=>'<article class="payment-invoice-card" id="payment-invoice-'+Number(payment.invoice_id)+'">'+
-   '<header><div><h2>'+esc(payment.client_name)+'</h2><p>'+esc(payment.brokerage_name)+' · '+esc(payment.development)+'</p></div><strong>Nota '+Number(payment.invoice_slot)+' · NF '+esc(payment.invoice_number||'—')+'</strong></header>'+
+   '<header><div><h2>'+esc(payment.client_name)+'</h2><p>'+esc(payment.brokerage_name)+' · '+esc(payment.development)+'</p></div><strong>Nota Nº '+esc(payment.invoice_number||'—')+'</strong></header>'+
    '<div class="payment-invoice-meta"><span>Data da nota '+formatDate(payment.invoice_date)+'</span><span>Recebida em '+formatDate(payment.received_at)+'</span><span>Valor bruto '+money(payment.gross_amount)+'</span><span>Imposto '+Number(payment.tax_rate).toLocaleString('pt-BR',{maximumFractionDigits:4})+'%</span><strong>Líquido '+money(payment.net_amount)+'</strong></div>'+
    '<div class="payment-payout-list">'+payoutRecipients.filter(recipient=>recipient.key!=='broker'||payment.broker_name).map(recipient=>renderPayoutRow(payment,recipient)).join('')+'</div>'+
   '</article>').join(''):'<p class="invoice-empty muted">Ainda não há notas recebidas.</p>';
@@ -404,7 +404,7 @@ async function confirmSaleDelete(event){event.preventDefault();if(!saleDeleteTar
 let saleEditMode=false;function toggleSaleEditMode(){saleEditMode=!saleEditMode;$('#toggleSaleEdit').textContent=saleEditMode?'Cancelar edição':'Editar';$('#salesTable').classList.toggle('editing-sales',saleEditMode)}
 
 let salesBrokerageFilter='all';
-async function loadSales(force=true){if(force||!salesLoaded){sales=await api('sales.list');salesLoaded=true}renderSalesBrokerageFilters();const dateFrom=$('#salesDateFrom')?.value||'';const dateTo=$('#salesDateTo')?.value||'';const visibleSales=sales.filter(item=>multiMatches('salesBrokerage',item.brokerage_id)&&(!dateFrom||String(item.signature_date||'').slice(0,10)>=dateFrom)&&(!dateTo||String(item.signature_date||'').slice(0,10)<=dateTo)&&multiMatches('salesBuilder',item.builder_id)&&multiMatches('salesBroker',item.broker_id));$('#salesTable').innerHTML='<table><thead><tr><th>Assinatura</th><th>Imobiliária</th><th>Corretor</th><th>Agenciador</th><th>Cliente</th><th>Construtora</th><th>Empreendimento</th><th>Assinado CEF?</th><th>VGV</th><th>Comissão bruta</th><th>Notas fiscais</th><th class="sale-delete-cell">Excluir</th></tr></thead><tbody>'+visibleSales.map(s=>{const gross=s.gross_commission_override??Number(s.gvv)*Number(s.commission_rate)/100;return '<tr data-sale-id="'+s.id+'"><td>'+formatDate(s.signature_date)+'</td><td>'+esc(s.brokerage_name)+'</td><td>'+esc(s.broker_name||'—')+'</td><td>'+esc(s.agency_broker_name||'—')+'</td><td>'+esc(s.client_name)+'</td><td>'+esc(s.builder_name||'—')+'</td><td>'+esc(s.development)+'</td><td>'+'<input type="checkbox" aria-label="Assinado CEF" '+(s.cef_signed?'checked':'')+' onchange="setCefSigned('+s.id+',this.checked)">'+'</td><td>'+money(s.gvv)+'</td><td>'+money(gross)+'</td><td class="sales-invoice-links">'+(((s.invoices||[]).filter(i=>i.number).length)?(s.invoices||[]).filter(i=>i.number).map(i=>'<button type="button" class="invoice-number-link" onclick="openInvoicePanel('+s.id+','+i.id+')" title="Abrir nota fiscal '+esc(i.number)+'">NF '+esc(i.number)+'</button>').join(' <span class="muted">e</span> '):'<button type="button" class="invoice-manage-link" onclick="openInvoicePanel('+s.id+')">Aguardando pedido</button>')+'</td><td class="sale-delete-cell"><button type="button" class="sale-delete-button" title="Excluir venda" aria-label="Excluir venda" onclick="openSaleDelete('+s.id+',event)">🗑</button></td></tr>'}).join('')+'</tbody></table>';$('#salesTable').querySelectorAll('tbody tr').forEach(row=>row.addEventListener('click',e=>{if(!saleEditMode||e.target.closest('input,button,details,summary,a,select'))return;editSale(Number(row.dataset.saleId))}));$('#recent').innerHTML=sales.slice(0,5).map(s=>'<p>'+esc(s.client_name)+' <span class="muted">· '+esc(s.brokerage_name)+' · '+money(s.gvv)+'</span></p>').join('')||'Nenhuma venda cadastrada.'}
+async function loadSales(force=true){if(force||!salesLoaded){sales=await api('sales.list');salesLoaded=true}renderSalesBrokerageFilters();const dateFrom=$('#salesDateFrom')?.value||'';const dateTo=$('#salesDateTo')?.value||'';const visibleSales=sales.filter(item=>multiMatches('salesBrokerage',item.brokerage_id)&&(!dateFrom||String(item.signature_date||'').slice(0,10)>=dateFrom)&&(!dateTo||String(item.signature_date||'').slice(0,10)<=dateTo)&&multiMatches('salesBuilder',item.builder_id)&&multiMatches('salesBroker',item.broker_id));$('#salesTable').innerHTML='<table><thead><tr><th>Assinatura</th><th>Imobiliária</th><th>Corretor</th><th>Agenciador</th><th>Cliente</th><th>Construtora</th><th>Empreendimento</th><th>Assinado CEF?</th><th>VGV</th><th>Comissão bruta</th><th>Notas fiscais</th><th class="sale-delete-cell">Excluir</th></tr></thead><tbody>'+visibleSales.map(s=>{const gross=s.gross_commission_override??Number(s.gvv)*Number(s.commission_rate)/100;return '<tr data-sale-id="'+s.id+'"><td>'+formatDate(s.signature_date)+'</td><td>'+esc(s.brokerage_name)+'</td><td>'+esc(s.broker_name||'—')+'</td><td>'+esc(s.agency_broker_name||'—')+'</td><td>'+esc(s.client_name)+'</td><td>'+esc(s.builder_name||'—')+'</td><td>'+esc(s.development)+'</td><td>'+'<input type="checkbox" aria-label="Assinado CEF" '+(s.cef_signed?'checked':'')+' onchange="setCefSigned('+s.id+',this.checked)">'+'</td><td>'+money(s.gvv)+'</td><td>'+money(gross)+'</td><td class="sales-invoice-links">'+(((s.invoices||[]).filter(i=>i.number).length)?(s.invoices||[]).filter(i=>i.number).map(i=>'<button type="button" class="invoice-number-link" onclick="openInvoicePanel('+s.id+','+i.id+')" title="Abrir Nota Nº '+esc(i.number)+'">Nota Nº '+esc(i.number)+'</button>').join(' <span class="muted">e</span> '):'<button type="button" class="invoice-manage-link" onclick="openInvoicePanel('+s.id+')">Aguardando pedido</button>')+'</td><td class="sale-delete-cell"><button type="button" class="sale-delete-button" title="Excluir venda" aria-label="Excluir venda" onclick="openSaleDelete('+s.id+',event)">🗑</button></td></tr>'}).join('')+'</tbody></table>';$('#salesTable').querySelectorAll('tbody tr').forEach(row=>row.addEventListener('click',e=>{if(!saleEditMode||e.target.closest('input,button,details,summary,a,select'))return;editSale(Number(row.dataset.saleId))}));$('#recent').innerHTML=sales.slice(0,5).map(s=>'<p>'+esc(s.client_name)+' <span class="muted">· '+esc(s.brokerage_name)+' · '+money(s.gvv)+'</span></p>').join('')||'Nenhuma venda cadastrada.'}
 let invoiceFocus=null;
 let invoiceStatusFilter='all';
 function selectInvoiceStatus(status){invoiceStatusFilter=invoiceStatusFilter===status?'all':status;loadInvoiceControl(false)}
