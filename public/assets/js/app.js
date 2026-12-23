@@ -425,9 +425,9 @@ async function loadPayments(force=true){
    const date=String(sale.signature_date||'').slice(0,10);
    return multiMatches('paymentBrokerage',sale.brokerage_id)&&multiMatches('paymentBuilder',sale.builder_id)&&multiMatches('paymentBroker',sale.broker_id)&&(!from||date>=from)&&(!to||date<=to)&&(!search||normalizeFilterSearch(p.client_name||'').includes(search)||String(p.invoice_number||'').includes(search));
   });
-  const paymentIsFinalized=payment=>{const recipients=payoutRecipients.filter(recipient=>recipient.key==='agency'?payment.agency_broker_id!=null:recipient.key!=='broker'||payment.broker_name);return recipients.length>0&&recipients.every(recipient=>Boolean(payment[recipient.paidField]))};
-  const awaitingPayoutCount=payments.filter(payment=>!paymentIsFinalized(payment)).length;
-  const finalizedCount=payments.length-awaitingPayoutCount;
+  const applicablePaymentRecipients=payment=>payoutRecipients.filter(recipient=>recipient.key==='agency'?payment.agency_broker_id!=null:recipient.key!=='broker'||payment.broker_name);
+  const awaitingPayoutCount=payments.reduce((total,payment)=>total+applicablePaymentRecipients(payment).filter(recipient=>!payment[recipient.paidField]).length,0);
+  const finalizedCount=payments.reduce((total,payment)=>total+applicablePaymentRecipients(payment).filter(recipient=>Boolean(payment[recipient.paidField])).length,0);
   $('#paymentSummary').innerHTML='<div class="card payment-summary-status payment-summary-awaiting"><small>Aguardando repasse</small><b>'+awaitingPayoutCount+'</b></div><div class="card payment-summary-status payment-summary-finalized"><small>Finalizados</small><b>'+finalizedCount+'</b></div>';
   if(paymentFocusInvoice!==null)expandedPaymentInvoices.add(String(paymentFocusInvoice));
   list.innerHTML=payments.length?payments.map(payment=>{
