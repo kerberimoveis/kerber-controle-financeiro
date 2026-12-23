@@ -204,3 +204,16 @@ test('resumo de pagamentos mostra quantidades aguardando repasse e finalizados',
   assert.doesNotMatch(js, /<small>Notas recebidas<\/small>/);
   assert.doesNotMatch(js, /<small>Total líquido recebido<\/small>/);
 });
+
+test('visão geral calcula comissão retida pela imobiliária e soma adiantamentos recuperáveis nas notas emitidas', () => {
+  const start=js.indexOf('async function loadHome(force=true){');
+  const end=js.indexOf('let inactivityTimer',start);
+  const view=js.slice(start,end);
+  assert.match(view, /Comissão líquida prevista/);
+  assert.match(view, /net\*\(1-payoutRate\/100\)/);
+  assert.match(view, /\['Notas emitidas',issuedInvoices\.length\]/);
+  assert.match(view, /advanceData|ratesResult\.advances/);
+  assert.match(view, /invoiceRecovery/);
+  assert.match(view, /row\.companyBase\+Number\(invoiceRecovery\.get/);
+  assert.doesNotMatch(view, /Notas aguardando pagamento/);
+});
