@@ -28,6 +28,12 @@ test('o agenciador é carregado, salvo, atualizado e exibido na venda', () => {
   assert.match(api, /ab\.name AS agency_broker_name/);
 });
 
+test('backend reforça validações de negócio também fora da interface', () => {
+  assert.equal((api.match(/validSignatureDate\(x\.signatureDate\)/g) || []).length, 2);
+  assert.equal((api.match(/numeric\(x\.commissionRate, "Percentual de comissão", 0, 100\)/g) || []).length, 2);
+  assert.match(api, /O número da nota deve conter somente dígitos/);
+});
+
 test('venda nova recebe as duas posições de nota sem depender de trigger inexistente', () => {
   assert.match(api, /VALUES\s*\(\$\{inserted\[0\]\.id\}, 1, 'aguardando_pedido'\), \(\$\{inserted\[0\]\.id\}, 2, 'aguardando_pedido'\)/);
 });
