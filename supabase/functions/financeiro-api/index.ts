@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import postgres from "npm:postgres@3.4.7";
 import { calculatePayoutAmount, DEFAULT_PAYOUT_RATES } from "../_shared/payments.js";
+import { canAdvanceInvoiceStatus, EDITABLE_INVOICE_STATUSES } from "../_shared/invoices.js";
 
 const PROJECT_URL = Deno.env.get("SUPABASE_URL")!;
 const DB_URL = Deno.env.get("SUPABASE_DB_URL")!;
@@ -259,13 +260,10 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       if (!currentRows.length) throw new HttpError(404, "Nota não encontrada.");
       const current = currentRows[0];
       if (current.paid) throw new HttpError(409, "Uma nota paga não pode ser alterada.");
-      const statuses = ["aguardando_pedido", "pedido_recebido", "nota_emitida", "aguardando_pagamento"];
       const status = x.status || current.status;
-      if (!statuses.includes(status)) throw new HttpError(400, "Status inválido.");
-      const oldIndex = statuses.indexOf(current.status);
-      const newIndex = statuses.indexOf(status);
-      if (newIndex < oldIndex || newIndex > oldIndex + 1) {
-        throw new HttpError(400, "Avance o fluxo da nota uma etapa por vez; não é permitido voltar etapas.");
+      if (!EDITABLE_INVOICE_STATUSES.includes(status)) throw new HttpError(400, "Status inválido.");
+      if (!canAdvanceInvoiceStatus(current.status, status)) {
+        throw new HttpError(400, "Não é permitido voltar etapas no fluxo da nota.");
       }
       const date = x.date || null;
       const number = String(x.number || "").trim() || null;
