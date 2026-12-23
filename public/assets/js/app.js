@@ -66,6 +66,7 @@ const $=s=>document.querySelector(s);let lookups={brokerages:[],brokers:[],build
 let settingsCache={},catalogRows=[];
 let lookupsLoaded=false,settingsLoaded=false,salesLoaded=false,homeData=null;
 const catalogCache={},catalogLoaded={},adminCache={data:null,loaded:false},auditCache={data:null,loaded:false};
+const compactInvoiceNotes=new Set();
 let homeBrokerageFilter='all';
 const supabaseClient=window.supabase.createClient('https://onspunarilnyylvjxacs.supabase.co','sb_publishable_ndBT9AvNuVgLMjCm_8S2ng_gEAG4cyV',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
@@ -111,10 +112,27 @@ $('#saleFormTitle').textContent='Editar venda';$('#saleSubmitButton').textConten
 function cancelSaleEdit(){const f=$('#saleForm');f.reset();delete f.dataset.editId;$('#saleFormTitle').textContent='Cadastro de venda';$('#saleSubmitButton').textContent='Salvar venda';$('#cancelSaleEdit').classList.add('hidden');$('#saleMessage').textContent='';saleEditMode=false;$('#toggleSaleEdit').textContent='Editar';$('#salesTable').classList.remove('editing-sales');showTab('sales')}
 
 const invoiceStatusLabels={aguardando_pedido:'Aguardando pedido',aguardando_emissao:'Aguardando emissão',aguardando_pagamento:'Aguardando pagamento',aguardando_repasse:'Aguardando repasse',finalizado:'Finalizado'};
+function toggleInvoiceNote(saleId,slot){
+ const key=saleId+':'+slot;
+ const card=document.querySelector('#invoice-sale-'+saleId+' .invoice-note[data-invoice-slot="'+slot+'"]');
+ const collapsed=compactInvoiceNotes.has(key);
+ if(collapsed)compactInvoiceNotes.delete(key);else compactInvoiceNotes.add(key);
+ if(card){
+  card.classList.toggle('invoice-note-collapsed',!collapsed);
+  const button=card.querySelector('.invoice-note-toggle');
+  if(button){
+   button.textContent=collapsed?'Compactar':'Expandir';
+   button.setAttribute('aria-expanded',String(collapsed));
+  }
+ }
+}
 function invoiceNoteView(sale,slot){
  const inv=(sale.invoices||[]).find(item=>Number(item.slot)===slot);
+ const compact=compactInvoiceNotes.has(sale.id+':'+slot);
  if(!inv){
-  return '<article class="invoice-note invoice-note-empty"><header><span>Nota '+slot+'</span><small>Ainda não cadastrada</small></header><button type="button" onclick="createInvoice('+sale.id+','+slot+')">Adicionar nota '+slot+'</button></article>';
+  return '<article class="invoice-note invoice-note-empty'+(compact?' invoice-note-collapsed':'')+'" data-invoice-slot="'+slot+'">'+
+   '<header><div><span>Nota '+slot+'</span><small>Ainda não cadastrada</small></div><button type="button" class="invoice-note-toggle" aria-expanded="'+(!compact)+'" onclick="toggleInvoiceNote('+sale.id+','+slot+')">'+(compact?'Expandir':'Compactar')+'</button></header>'+
+   '<div class="invoice-note-content"><button type="button" onclick="createInvoice('+sale.id+','+slot+')">Adicionar nota '+slot+'</button></div></article>';
  }
  const disabled=inv.paid?'disabled':'';
  const date=inv.date?String(inv.date).slice(0,10):'';
@@ -128,8 +146,9 @@ function invoiceNoteView(sale,slot){
  const statusOptions=inv.paid
   ?[[inv.status,invoiceStatusLabels[inv.status]||inv.status]]
   :Object.entries(invoiceStatusLabels).filter(([key])=>statusOrder.indexOf(key)>=currentIndex&&statusOrder.indexOf(key)<=Math.min(currentIndex+1,2));
- return '<article class="invoice-note" id="invoice-card-'+inv.id+'">'+
-  '<header><div><span>Nota '+slot+'</span><small>'+esc(invoiceStatusLabels[inv.status]||'Aguardando pedido')+'</small></div>'+(inv.number?'<strong>NF '+esc(inv.number)+'</strong>':'')+'</header>'+
+ return '<article class="invoice-note'+(compact?' invoice-note-collapsed':'')+'" id="invoice-card-'+inv.id+'" data-invoice-slot="'+slot+'">'+
+  '<header><div><span>Nota '+slot+'</span><small>'+esc(invoiceStatusLabels[inv.status]||'Aguardando pedido')+'</small></div><div class="invoice-note-header-actions">'+(inv.number?'<strong>NF '+esc(inv.number)+'</strong>':'')+'<button type="button" class="invoice-note-toggle" aria-expanded="'+(!compact)+'" onclick="toggleInvoiceNote('+sale.id+','+slot+')">'+(compact?'Expandir':'Compactar')+'</button></div></header>'+
+  '<div class="invoice-note-content">'+
   '<form onsubmit="saveInvoice(event,'+inv.id+')">'+
    '<div class="invoice-note-status"><label>Status<select name="status" '+disabled+' onchange="toggleInvoiceFields(this)">'+statusOptions.map(([key,label])=>'<option value="'+key+'" '+(inv.status===key?'selected':'')+'>'+label+'</option>').join('')+'</select></label></div>'+
    '<div class="invoice-emission-fields '+(inv.status==='aguardando_pagamento'?'':'hidden')+'">'+
@@ -140,15 +159,16 @@ function invoiceNoteView(sale,slot){
     '<div class="invoice-net-view"><span>Valor líquido</span><strong>'+net+'</strong></div>'+
    '</div>'+
    (inv.paid
-    ?'<p class="invoice-paid-date">Recebida em '+formatDate(inv.receivedAt)+'</p>'
+    ?'<div class="invoice-paid-actions"><p class="invoice-paid-date">Recebida em '+formatDate(inv.receivedAt)+'</p>'+
+      (inv.status==='aguardando_repasse'
+       ?'<button type="button" class="invoice-payment-link" onclick="openPaymentInvoice('+inv.id+')">Ir para esta nota em Pagamentos</button>'
+       :'')+'</div>'
     :'<footer class="invoice-note-actions"><button type="submit">Salvar nota</button>'+ (slot===2?'<button type="button" class="invoice-delete-button" onclick="deleteInvoice('+inv.id+','+slot+')">Excluir nota</button>':'')+'</footer>')+
   '</form>'+
   (!inv.paid&&inv.status==='aguardando_pagamento'&&inv.date&&inv.number&&inv.gross!=null&&inv.taxRate!=null
    ?'<form class="invoice-payment-confirmation" onsubmit="markInvoicePaid(event,'+inv.id+')"><label>Data de recebimento<input name="receivedAt" type="date"></label><button type="submit" class="confirm-payment-button">Confirmar recebimento</button></form>'
    :'')+
-   (inv.paid&&inv.status==='aguardando_repasse'
-    ?'<button type="button" class="invoice-payment-link" onclick="openPaymentInvoice('+inv.id+')">Ir para esta nota em Pagamentos</button>'
-    :'')+
+  '</div>'+
  '</article>';
 }
 function showInvoiceStatusFeedback(message, isError=false){
@@ -334,7 +354,7 @@ async function loadInvoiceControl(force=true){try{
    const show2=invoiceStatusFilter==='all'||note2?.status===invoiceStatusFilter;
    return '<section class="invoice-sale-view" id="invoice-sale-'+s.id+'">'+
      '<header class="invoice-sale-header">'+
-      '<div><h2>'+esc(s.client_name)+'</h2><p>'+esc(s.brokerage_name)+' · '+esc(s.builder_name||'Construtora não informada')+'</p><p>'+esc(s.development)+'</p></div>'+
+        '<div class="invoice-sale-details"><h2>'+esc(s.client_name)+'</h2><p>'+esc(s.brokerage_name)+' · '+esc(s.builder_name||'Construtora não informada')+' '+esc(s.development)+'</p></div>'+
       '<span>'+ (s.invoices||[]).length+'/2 notas cadastradas</span>'+
      '</header>'+
      '<div class="invoice-notes-grid">'+
