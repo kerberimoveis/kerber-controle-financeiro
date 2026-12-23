@@ -812,3 +812,12 @@ main{ width:100%; max-width:none!important; }
   .payment-payout-row{grid-template-columns:1fr 1fr}
   .payment-payout-row button,.payment-payout-done{grid-column:1/-1}
 }
+
+/* Cores por etapa da nota fiscal */
+.invoice-note[data-invoice-status]{--note-color:#94a3b8;border-left:4px solid var(--note-color)}
+.invoice-note[data-invoice-status="aguardando_pedido"]{--note-color:#94a3b8}
+.invoice-note[data-invoice-status="pedido_recebido"]{--note-color:#60a5fa}
+.invoice-note[data-invoice-status="aguardando_pagamento"]{--note-color:#fbbf24}
+.invoice-note[data-invoice-status="aguardando_repasse"]{--note-color:#c084fc}
+.invoice-note[data-invoice-status="finalizado"]{--note-color:#4ade80}
+.invoice-note[data-invoice-status] header small{color:var(--note-color);background:color-mix(in srgb,var(--note-color) 12%,transparent);border:1px solid color-mix(in srgb,var(--note-color) 40%,transparent);border-radius:6px;padding:4px 8px;align-self:flex-start;font-weight:600}
