@@ -143,3 +143,21 @@ test('pagamentos compactos consolidam status da venda com todos os beneficiário
   assert.match(css, /\.payment-invoice-card\.is-finalized/);
   assert.match(html, /pagamentos-status-consolidado-1/);
 });
+
+test('adiantamentos vinculados respeitam o saldo acumulado da comissão por beneficiário e nota', () => {
+  assert.match(js, /function advanceAlreadyGranted\(person,invoice\)/);
+  assert.match(js, /Number\(a\.person_id\)===Number\(person\.id\)&&Number\(a\.invoice_id\)===Number\(invoice\.id\)/);
+  assert.match(js, /function advanceAvailableShare\(person,invoice\)/);
+  assert.match(js, /principal>advanceAvailableShare\(p,inv\)/);
+  assert.match(js, /Já adiantado nesta nota:/);
+  assert.match(api, /SELECT COALESCE\(SUM\(principal\),0\) AS total FROM financeiro\.advances WHERE invoice_id=\$\{invoiceId\} AND person_id=\$\{personId\}/);
+  assert.match(api, /const available=Math\.max\(0,Math\.round\(\(share-alreadyGranted\+Number\.EPSILON\)\*100\)\/100\)/);
+  assert.match(api, /O adiantamento excede o saldo disponível da comissão deste beneficiário nesta nota/);
+  assert.match(api, /WHERE i\.id=\$\{invoiceId\} AND NOT i\.paid[\s\S]*FOR UPDATE OF i/);
+});
+test('salvar adiantamento preserva referência do formulário durante operações assíncronas', () => {
+  const handler=js.slice(js.indexOf("$('#advanceForm').addEventListener('submit'"),js.indexOf("\n});",js.indexOf("$('#advanceForm').addEventListener('submit'"))+4);
+  assert.match(handler, /const form=e\.currentTarget/);
+  assert.match(handler, /form\.reset\(\)/);
+  assert.doesNotMatch(handler, /e\.currentTarget\.reset\(\)/);
+});
