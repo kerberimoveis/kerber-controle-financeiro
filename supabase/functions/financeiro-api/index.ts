@@ -358,7 +358,8 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
           JOIN financeiro.sales s ON s.id = i.sale_id WHERE i.id = ${id} FOR UPDATE OF i`;
         if (!invoiceRows.length) throw new HttpError(404, "Nota não encontrada.");
         const agencyBrokerId = invoiceRows[0].agency_broker_id;
-        const agencyRates = agencyBrokerId ? agencyPayoutRates() : null;
+        const hasAgencyBroker = agencyBrokerId !== null && agencyBrokerId !== undefined;
+        const agencyRates = hasAgencyBroker ? agencyPayoutRates() : null;
         const payoutRows = await tx`SELECT setting_key, setting_value FROM financeiro.system_settings
           WHERE setting_key IN ('broker_payout_rate', 'manager_payout_rate', 'director_payout_rate')`;
         const rates: Record<string, number> = { ...DEFAULT_PAYOUT_RATES };
@@ -370,7 +371,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
           UPDATE financeiro.invoices
           SET paid = TRUE, status = 'paga', received_at = ${receivedAt},
               broker_payout_rate = COALESCE(broker_payout_rate, ${agencyRates?.broker ?? rates.broker}),
-              agency_payout_rate = CASE WHEN ${agencyBrokerId} IS NULL THEN NULL ELSE COALESCE(agency_payout_rate, ${agencyRates?.agency ?? null}) END,
+              agency_payout_rate = CASE WHEN ${hasAgencyBroker} THEN COALESCE(agency_payout_rate, ${agencyRates?.agency ?? null}) ELSE NULL END,
               manager_payout_rate = COALESCE(manager_payout_rate, ${rates.manager}),
               director_payout_rate = COALESCE(director_payout_rate, ${rates.director}),
               updated_at = NOW()
