@@ -323,7 +323,6 @@ async function saveInvoice(event,id){
  event.preventDefault();if(invoicePending.has(id))return;
  const form=event.currentTarget;
  const submitButton=form.querySelector('[data-save-invoice]');
- if(submitButton){submitButton.disabled=true;submitButton.textContent='Salvando Nota…';}
  const status=form.elements.status?.value;
  if(status==='aguardando_pagamento'&&!invoiceStatusHasRequiredData(form,status)){
   setInvoiceStatusSaveFeedback(form,'Preencha data, número, valor e imposto antes de salvar a nota.',true);
@@ -331,6 +330,7 @@ async function saveInvoice(event,id){
  }
  const f=getInvoiceFormData(form);
  if(!f)return;
+ if(submitButton){submitButton.disabled=true;submitButton.textContent='Salvando Nota…';}
  const saleId=sales.find(s=>(s.invoices||[]).some(i=>Number(i.id)===Number(id)))?.id;
  invoicePending.add(id);invoiceActionBusy(id,true,'Salvando nota…');
  try{
@@ -352,7 +352,22 @@ async function deleteInvoice(id,slot){
  }catch(e){alert(e.message)}
  finally{invoicePending.delete(id);invoiceActionBusy(id,false)}
 }
-async function markInvoicePaid(event,id){event.preventDefault();const input=event.target.elements.receivedAt;const f=Object.fromEntries(new FormData(event.target));if(!f.receivedAt){const now=new Date();f.receivedAt=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');input.value=f.receivedAt}if(!confirm('Confirmar que esta nota foi recebida e marcar como paga?'))return;try{await api('invoices.markPaid',{invoiceId:id,receivedAt:f.receivedAt});await loadInvoiceControl(false);await loadSales(false);await loadHome(false)}catch(e){alert(e.message)}}
+async function markInvoicePaid(event,id){
+ event.preventDefault();if(invoicePending.has(id))return;
+ const form=event.currentTarget,input=form.elements.receivedAt,button=form.querySelector('button[type="submit"]');
+ const values=Object.fromEntries(new FormData(form));
+ if(!values.receivedAt){const now=new Date();values.receivedAt=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');input.value=values.receivedAt}
+ if(!confirm('Confirmar que esta nota foi recebida e marcar como paga?'))return;
+ const saleId=sales.find(s=>(s.invoices||[]).some(item=>Number(item.id)===Number(id)))?.id;
+ invoicePending.add(id);if(button){button.disabled=true;button.textContent='Confirmando recebimento…'}
+ try{
+  await api('invoices.markPaid',{invoiceId:id,receivedAt:values.receivedAt});
+  if(saleId)invoiceFocus={saleId,invoiceId:id};
+  await refreshInvoiceViews(saleId);
+  showInvoiceStatusFeedback('Recebimento confirmado com sucesso.');
+ }catch(error){showInvoiceStatusFeedback(error.message,true)}
+ finally{invoicePending.delete(id);if(button?.isConnected){button.disabled=false;button.textContent='Confirmar recebimento'}}
+}
 const payoutRecipients=[
  {key:'broker',label:'Corretor',rateKey:'broker_payout_rate',paidField:'broker_paid_at',amountField:'broker_payout_amount'},
  {key:'manager',label:'Gerente',rateKey:'manager_payout_rate',paidField:'manager_paid_at',amountField:'manager_payout_amount'},
