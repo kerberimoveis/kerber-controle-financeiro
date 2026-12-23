@@ -931,14 +931,23 @@ function refreshAdvanceInvoices(){
  const linked=$('#advanceType').value==='invoice';$('#advanceInvoiceField').classList.toggle('hidden',!linked);sel.required=linked;sel.disabled=!linked;
  updateAdvanceShare();
 }
+function advanceAlreadyGranted(person,invoice){
+ if(!person||!invoice)return 0;
+ return (advanceData.advances||[]).filter(a=>Number(a.person_id)===Number(person.id)&&Number(a.invoice_id)===Number(invoice.id)).reduce((sum,a)=>sum+Number(a.principal||0),0);
+}
+function advanceAvailableShare(person,invoice){
+ return Math.max(0,Math.round((advanceInvoiceShare(person,invoice)-advanceAlreadyGranted(person,invoice)+Number.EPSILON)*100)/100);
+}
 function updateAdvanceShare(){
  const p=advanceData.people.find(x=>Number(x.id)===Number($('#advancePerson').value));
  const invoice=advanceData.invoices.find(i=>Number(i.id)===Number($('#advanceInvoice').value));
  const linked=$('#advanceType').value==='invoice';
- const share=linked?advanceInvoiceShare(p,invoice):null;
  const input=$('#advancePrincipal');
- if(linked&&invoice){input.max=String(share);$('#advanceShare').textContent='Sua participação nesta nota: '+money(share)+'. O adiantamento não pode ultrapassar esse valor.';}
- else{input.removeAttribute('max');$('#advanceShare').textContent=linked?'Selecione uma nota para consultar sua participação.':'Adiantamento avulso sem vínculo com nota.';}
+ if(linked&&invoice){
+  const share=advanceInvoiceShare(p,invoice),used=advanceAlreadyGranted(p,invoice),available=advanceAvailableShare(p,invoice);
+  input.max=String(available);
+  $('#advanceShare').textContent='Sua participação: '+money(share)+'. Já adiantado nesta nota: '+money(used)+'. Disponível para novo adiantamento: '+money(available)+'.';
+ }else{input.removeAttribute('max');$('#advanceShare').textContent=linked?'Selecione uma nota para consultar sua participação.':'Adiantamento avulso sem vínculo com nota.';}
 }
 function renderAdvanceHistory(){
  const rows=advanceFilteredRows();
@@ -960,7 +969,11 @@ function updateAdvanceTotal(){const v=Number($('#advancePrincipal').value),r=Num
 $('#advancePrincipal').addEventListener('input',updateAdvanceTotal);
 $('#advanceRate').addEventListener('input',updateAdvanceTotal);
 $('#advanceForm').addEventListener('submit',async e=>{
- e.preventDefault();const b=e.currentTarget.querySelector('button'),msg=$('#advanceMessage');b.disabled=true;
- try{const linked=$('#advanceType').value==='invoice',p=advanceData.people.find(x=>Number(x.id)===Number($('#advancePerson').value)),inv=advanceData.invoices.find(x=>Number(x.id)===Number($('#advanceInvoice').value));if(linked&&(!inv||Number($('#advancePrincipal').value)>advanceInvoiceShare(p,inv)))throw new Error('O valor informado ultrapassa a participação deste beneficiário na nota.');await api('advances.create',{personId:Number($('#advancePerson').value),invoiceId:linked?Number($('#advanceInvoice').value):null,principal:Number($('#advancePrincipal').value),rate:Number($('#advanceRate').value),note:$('#advanceNote').value});e.currentTarget.reset();updateAdvanceTotal();await loadAdvances();msg.textContent='Adiantamento salvo com sucesso.';paymentCache=null}
- catch(err){msg.textContent=err.message}finally{b.disabled=false}
+ e.preventDefault();const form=e.currentTarget,b=form.querySelector('button'),msg=$('#advanceMessage');b.disabled=true;
+ try{
+  const linked=$('#advanceType').value==='invoice',p=advanceData.people.find(x=>Number(x.id)===Number($('#advancePerson').value)),inv=advanceData.invoices.find(x=>Number(x.id)===Number($('#advanceInvoice').value)),principal=Number($('#advancePrincipal').value);
+  if(linked&&(!inv||principal>advanceAvailableShare(p,inv)))throw new Error('O valor informado ultrapassa o saldo disponível da sua comissão nesta nota. Considere os adiantamentos anteriores.');
+  await api('advances.create',{personId:Number($('#advancePerson').value),invoiceId:linked?Number($('#advanceInvoice').value):null,principal,rate:Number($('#advanceRate').value),note:$('#advanceNote').value});
+  form.reset();updateAdvanceTotal();await loadAdvances();msg.textContent='Adiantamento salvo com sucesso.';paymentCache=null;
+ }catch(err){msg.textContent=err.message}finally{b.disabled=false}
 });
