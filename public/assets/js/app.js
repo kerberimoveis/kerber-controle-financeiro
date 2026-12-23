@@ -527,13 +527,16 @@ async function loadHome(force=true){
    const filtered=sales.filter(s=>multiMatches('homeBrokerage',s.brokerage_id)&&(!dateFrom||String(s.signature_date||'').slice(0,10)>=dateFrom)&&(!dateTo||String(s.signature_date||'').slice(0,10)<=dateTo)&&multiMatches('homeBuilder',s.builder_id)&&multiMatches('homeBroker',s.broker_id));
    const ratesResult=await api('advances.list');
    const rates=ratesResult.rates||{broker:45,manager:5,director:2.5};
+   const peopleData=peopleData;
    const brokerRate=Number(rates.broker??45),managerRate=Number(rates.manager??5),directorRate=Number(rates.director??2.5);
-   const agencyBrokerRate=50*2/3,agencyRate=50/3;
    const expectedCompanyCommission=filtered.reduce((sum,s)=>{
     const gross=Number(s.gross_commission_override??(Number(s.gvv||0)*Number(s.commission_rate||0)/100));
     const net=gross*(1-Number(s.expected_tax_rate||0)/100);
-    const brokerShare=s.agency_broker_id!=null?50:brokerRate;
-    return sum+net*(1-(brokerShare+managerRate+directorRate)/100);
+    const hasBroker=Boolean(s.broker_id),hasAgency=Boolean(s.agency_broker_id);
+    const hasManager=peopleData.some(p=>p.role==='manager'&&Number(p.brokerage_id)===Number(s.brokerage_id));
+    const hasDirector=peopleData.some(p=>p.role==='director');
+    const payoutRate=(hasBroker?(hasAgency?50:brokerRate):0)+(hasManager?managerRate:0)+(hasDirector?directorRate:0);
+    return sum+net*(1-payoutRate/100);
    },0);
    const issuedInvoices=filtered.flatMap(s=>(s.invoices||[]).filter(i=>i.status==='aguardando_pagamento'&&i.date&&i.number&&i.gross!=null&&i.taxRate!=null).map(i=>({sale:s,invoice:i,net:Number(i.net??(Number(i.gross)*(1-Number(i.taxRate)/100)))})));
    const invoiceRecovery=new Map(issuedInvoices.map(x=>[Number(x.invoice.id),0]));
@@ -543,7 +546,7 @@ async function loadHome(force=true){
     (person.role==='broker'&&(Number(person.broker_id)===Number(sale.broker_id)||Number(person.broker_id)===Number(sale.agency_broker_id)));
    for(const row of issuedInvoices){
     const {sale,invoice,net}=row;
-    const people=(ratesResult.people||[]).filter(p=>eligible(p,sale));
+    const people=(peopleData).filter(p=>eligible(p,sale));
     let totalPayoutRate=0;
     for(const person of people){
      const rate=person.role==='manager'?managerRate:person.role==='director'?directorRate:
@@ -558,7 +561,7 @@ async function loadHome(force=true){
     let remaining=Math.max(0,Number(advance.balance));
     const candidates=issuedInvoices.filter(row=>
      (!advance.invoice_id||Number(row.invoice.id)===Number(advance.invoice_id))&&
-     eligible((ratesResult.people||[]).find(p=>Number(p.id)===Number(advance.person_id))||{},row.sale)
+     eligible((peopleData).find(p=>Number(p.id)===Number(advance.person_id))||{},row.sale)
     );
     for(const row of candidates){
      if(remaining<=0)break;
