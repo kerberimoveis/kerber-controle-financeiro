@@ -1,3 +1,10 @@
+-- ATENCAO: ARQUIVO LEGADO (bootstrap inicial).
+-- Este SQL NAO representa a estrutura completa atualmente aplicada em producao.
+-- O banco recebeu migracoes posteriores (incluindo developments, invoice_categories,
+-- system_settings, payout_people, advances, advance_deductions e novas colunas).
+-- Consulte README.md e o historico de migracoes do Supabase antes de recriar ambientes.
+-- Nao execute isoladamente em uma instalacao existente.
+
 CREATE SCHEMA IF NOT EXISTS financeiro AUTHORIZATION postgres;
 REVOKE ALL ON SCHEMA financeiro FROM PUBLIC;
 SET search_path TO financeiro;
