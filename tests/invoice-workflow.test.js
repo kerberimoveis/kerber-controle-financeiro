@@ -4,9 +4,13 @@ import fs from 'node:fs';
 import { calculateInvoiceNet, validateInvoiceUpdate, INVOICE_STATUSES } from '../lib/invoices.js';
 import { canAdvanceInvoiceStatus } from '../supabase/functions/_shared/invoices.js';
 
-test('permite avançar etapas da nota sem permitir retrocesso', () => {
-  assert.equal(canAdvanceInvoiceStatus('aguardando_pedido', 'aguardando_pagamento'), true);
+test('permite apenas avançar uma etapa da nota por vez', () => {
+  assert.equal(canAdvanceInvoiceStatus('aguardando_pedido', 'aguardando_pedido'), true);
+  assert.equal(canAdvanceInvoiceStatus('aguardando_pedido', 'pedido_recebido'), true);
   assert.equal(canAdvanceInvoiceStatus('pedido_recebido', 'nota_emitida'), true);
+  assert.equal(canAdvanceInvoiceStatus('nota_emitida', 'aguardando_pagamento'), true);
+  assert.equal(canAdvanceInvoiceStatus('aguardando_pedido', 'nota_emitida'), false);
+  assert.equal(canAdvanceInvoiceStatus('aguardando_pedido', 'aguardando_pagamento'), false);
   assert.equal(canAdvanceInvoiceStatus('nota_emitida', 'pedido_recebido'), false);
   assert.equal(canAdvanceInvoiceStatus('status_invalido', 'aguardando_pedido'), false);
 });
@@ -15,12 +19,21 @@ test('renderiza as duas notas em uma nova estrutura visual independente', () => 
   const js = fs.readFileSync(new URL('../public/assets/js/app.js', import.meta.url), 'utf8');
   const css = fs.readFileSync(new URL('../public/assets/css/app.css', import.meta.url), 'utf8');
 
-  assert.match(js, /class="invoice-notes-grid"/);
-  assert.match(js, /invoiceNoteView\(s,1\)/);
-  assert.match(js, /invoiceNoteView\(s,2\)/);
+  assert.match(js, /invoice-notes-grid/);
+  assert.match(js, /const slots=\[note1,note2\]/);
+  assert.match(js, /invoiceNoteView\(sale,slot\)/);
   assert.doesNotMatch(js, /nf-horizontal|nf-pair-viewport|nf-pair|nf-sale/);
   assert.match(css, /\.invoice-notes-grid\{[\s\S]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
   assert.doesNotMatch(css, /nf-pair-viewport|nf-horizontal-item|nf-pair|nf-sale/);
+});
+
+test('exibe notas emitidas recentes individualmente em uma coluna', () => {
+  const js = fs.readFileSync(new URL('../public/assets/js/app.js', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../public/assets/css/app.css', import.meta.url), 'utf8');
+
+  assert.match(js, /issuedRows=all\.filter/);
+  assert.match(js, /renderInvoiceSale\(item\.sale,\[Number\(item\.slot\)\]/);
+  assert.match(css, /\.invoice-notes-grid\.invoice-notes-single-column\{grid-template-columns:minmax\(0,1fr\)\}/);
 });
 
 test('calcula valor líquido da nota com imposto percentual', () => {

@@ -112,19 +112,19 @@ $('#saleFormTitle').textContent='Editar venda';$('#saleSubmitButton').textConten
 function cancelSaleEdit(){const f=$('#saleForm');f.reset();delete f.dataset.editId;$('#saleFormTitle').textContent='Cadastro de venda';$('#saleSubmitButton').textContent='Salvar venda';$('#cancelSaleEdit').classList.add('hidden');$('#saleMessage').textContent='';saleEditMode=false;$('#toggleSaleEdit').textContent='Editar';$('#salesTable').classList.remove('editing-sales');showTab('sales')}
 
 const invoiceStatusLabels={aguardando_pedido:'Aguardando pedido',pedido_recebido:'Pedido recebido',nota_emitida:'Nota emitida',aguardando_pagamento:'Aguardando pagamento',aguardando_repasse:'Aguardando repasse',finalizado:'Finalizado'};
-function toggleInvoiceSale(saleId,event){
+function toggleInvoiceSale(viewKey,event){
  if(event?.target.closest('button,input,select,textarea,a,label,form'))return;
- const saleView=document.querySelector('#invoice-sale-'+saleId);
+ const saleView=event?.currentTarget||document.querySelector('#invoice-sale-'+viewKey);
  if(!saleView)return;
  const isExpanded=!saleView.classList.contains('invoice-sale-expanded');
- if(isExpanded)expandedInvoiceSales.add(saleId);else expandedInvoiceSales.delete(saleId);
+ if(isExpanded)expandedInvoiceSales.add(viewKey);else expandedInvoiceSales.delete(viewKey);
  saleView.classList.toggle('invoice-sale-expanded',isExpanded);
  saleView.setAttribute('aria-expanded',String(isExpanded));
 }
-function handleInvoiceSaleKeydown(saleId,event){
+function handleInvoiceSaleKeydown(viewKey,event){
  if(event.target!==event.currentTarget||!['Enter',' '].includes(event.key))return;
  event.preventDefault();
- toggleInvoiceSale(saleId,event);
+ toggleInvoiceSale(viewKey,event);
 }
 function invoiceNoteView(sale,slot){
  const inv=(sale.invoices||[]).find(item=>Number(item.slot)===slot);
@@ -144,7 +144,7 @@ function invoiceNoteView(sale,slot){
  const currentIndex=statusOrder.indexOf(inv.status);
  const statusOptions=inv.paid
   ?[[inv.status,invoiceStatusLabels[inv.status]||inv.status]]
-  :statusOrder.filter((_,index)=>index>=currentIndex).map(key=>[key,invoiceStatusLabels[key]]);
+  :statusOrder.filter((_,index)=>index>=currentIndex&&index<=currentIndex+1).map(key=>[key,invoiceStatusLabels[key]]);
  return '<article class="invoice-note" id="invoice-card-'+inv.id+'" data-invoice-slot="'+slot+'">'+
   '<header><div><span>Nota '+slot+'</span><small>'+esc(invoiceStatusLabels[inv.status]||'Aguardando pedido')+'</small></div>'+ (inv.number?'<strong>NF '+esc(inv.number)+'</strong>':'')+'</header>'+
   '<form data-invoice-id="'+inv.id+'" onsubmit="saveInvoice(event,'+inv.id+')">'+
@@ -167,6 +167,17 @@ function invoiceNoteView(sale,slot){
    ?'<form class="invoice-payment-confirmation" onsubmit="markInvoicePaid(event,'+inv.id+')"><label>Data de recebimento<input name="receivedAt" type="date"></label><button type="submit" class="confirm-payment-button">Confirmar recebimento</button></form>'
    :'')+
  '</article>';
+}
+function renderInvoiceSale(sale,slots,viewKey,expanded,singleColumn=false){
+ return '<section class="invoice-sale-view'+(expanded?' invoice-sale-expanded':'')+'" id="invoice-sale-'+viewKey+'" data-sale-id="'+sale.id+'" role="region" tabindex="0" aria-label="Notas fiscais de '+esc(sale.client_name)+'" aria-expanded="'+expanded+'" onclick="toggleInvoiceSale(\''+viewKey+'\',event)" onkeydown="handleInvoiceSaleKeydown(\''+viewKey+'\',event)">'+
+  '<header class="invoice-sale-header">'+
+   '<div class="invoice-sale-details"><h2>'+esc(sale.client_name)+'</h2><p>'+esc(sale.brokerage_name)+' · '+esc(sale.broker_name||'Corretor não informado')+' · '+esc(sale.builder_name||'Construtora não informada')+' · '+esc(sale.development)+'</p></div>'+
+   '<div class="invoice-sale-actions"><span>'+(sale.invoices||[]).length+'/2 notas cadastradas</span></div>'+
+  '</header>'+
+  '<div class="invoice-notes-grid'+(singleColumn?' invoice-notes-single-column':'')+'">'+
+   slots.map(slot=>'<div class="invoice-note-slot">'+invoiceNoteView(sale,slot)+'</div>').join('')+
+  '</div>'+
+ '</section>';
 }
 function showInvoiceStatusFeedback(message, isError=false){
  let toast=document.getElementById('invoice-status-feedback');
@@ -404,35 +415,34 @@ async function loadInvoiceControl(force=true){try{
  $('#invoiceSummary').innerHTML=Object.entries(invoiceStatusLabels).map(([status,label])=>'<button type="button" class="card invoice-status-filter '+(invoiceStatusFilter===status?'active':'')+'" aria-pressed="'+(invoiceStatusFilter===status)+'" onclick="selectInvoiceStatus(\''+status+'\')"><small>'+label+'</small><b>'+count(status)+'</b></button>').join('')+(invoiceStatusFilter!=='all'?'<button type="button" class="secondary" onclick="selectInvoiceStatus(\'all\')">Limpar filtro de status</button>':'');
  const list=$('#invoiceControlList');
  let visibleRows=rows.filter(s=>invoiceStatusFilter==='all'||(s.invoices||[]).some(i=>i.status===invoiceStatusFilter));
+ let issuedRows=[];
  if(sortMode==='invoices'){
-   const issued=all.filter(i=>(i.number||i.date)&&(invoiceStatusFilter==='all'||i.status===invoiceStatusFilter)).sort((a,b)=>dateValue(b.date).localeCompare(dateValue(a.date))||String(b.number||'').localeCompare(String(a.number||''),'pt-BR',{numeric:true})||Number(b.id)-Number(a.id));
-   const order=new Map();
-   issued.forEach(i=>{if(!order.has(Number(i.sale.id)))order.set(Number(i.sale.id),order.size)});
-   visibleRows=visibleRows.filter(s=>order.has(Number(s.id))).sort((a,b)=>order.get(Number(a.id))-order.get(Number(b.id)));
+   issuedRows=all.filter(i=>(i.number||i.date)&&(invoiceStatusFilter==='all'||i.status===invoiceStatusFilter)).sort((a,b)=>dateValue(b.date).localeCompare(dateValue(a.date))||String(b.number||'').localeCompare(String(a.number||''),'pt-BR',{numeric:true})||Number(b.id)-Number(a.id));
  }else{
    visibleRows.sort((a,b)=>dateValue(b.signature_date).localeCompare(dateValue(a.signature_date)));
  }
- list.innerHTML=visibleRows.map(s=>{
-   const expanded=focus&&Number(focus.saleId)===Number(s.id);
-   if(expanded)expandedInvoiceSales.add(Number(s.id));
-   const saleExpanded=expanded||expandedInvoiceSales.has(Number(s.id));
+ if(sortMode==='invoices'){
+  list.innerHTML=issuedRows.map(item=>{
+   const viewKey='invoice-'+item.id;
+   const focused=focus&&Number(focus.saleId)===Number(item.sale.id)&&(!focus.invoiceId||Number(focus.invoiceId)===Number(item.id));
+   if(focused)expandedInvoiceSales.add(viewKey);
+   const expanded=focused||expandedInvoiceSales.has(viewKey);
+   return renderInvoiceSale(item.sale,[Number(item.slot)],viewKey,expanded,true);
+  }).join('')||'<p class="invoice-empty muted">Nenhuma nota emitida encontrada para os filtros selecionados.</p>';
+ }else{
+  list.innerHTML=visibleRows.map(s=>{
+   const viewKey='sale-'+s.id;
+   const focused=focus&&Number(focus.saleId)===Number(s.id);
+   if(focused)expandedInvoiceSales.add(viewKey);
+   const expanded=focused||expandedInvoiceSales.has(viewKey);
    const note1=(s.invoices||[]).find(i=>Number(i.slot)===1);
    const note2=(s.invoices||[]).find(i=>Number(i.slot)===2);
-   const show1=invoiceStatusFilter==='all'||note1?.status===invoiceStatusFilter;
-   const show2=invoiceStatusFilter==='all'||note2?.status===invoiceStatusFilter;
-   return '<section class="invoice-sale-view'+(saleExpanded?' invoice-sale-expanded':'')+'" id="invoice-sale-'+s.id+'" role="region" tabindex="0" aria-label="Notas fiscais de '+esc(s.client_name)+'" aria-expanded="'+saleExpanded+'" onclick="toggleInvoiceSale('+s.id+',event)" onkeydown="handleInvoiceSaleKeydown('+s.id+',event)">'+
-     '<header class="invoice-sale-header">'+
-        '<div class="invoice-sale-details"><h2>'+esc(s.client_name)+'</h2><p>'+esc(s.brokerage_name)+' · '+esc(s.broker_name||'Corretor não informado')+' · '+esc(s.builder_name||'Construtora não informada')+' · '+esc(s.development)+'</p></div>'+
-      '<div class="invoice-sale-actions"><span>'+ (s.invoices||[]).length+'/2 notas cadastradas</span></div>'+
-     '</header>'+
-     '<div class="invoice-notes-grid">'+
-      (show1?'<div class="invoice-note-slot">'+invoiceNoteView(s,1)+'</div>':'')+
-      (show2?'<div class="invoice-note-slot">'+invoiceNoteView(s,2)+'</div>':'')+
-     '</div>'+
-    '</section>';
- }).join('')||'<p class="invoice-empty muted">Nenhuma venda encontrada para os filtros selecionados.</p>';
+   const slots=[note1,note2].filter(note=>note&&(invoiceStatusFilter==='all'||note.status===invoiceStatusFilter)).map(note=>Number(note.slot));
+   return renderInvoiceSale(s,slots,viewKey,expanded);
+  }).join('')||'<p class="invoice-empty muted">Nenhuma venda encontrada para os filtros selecionados.</p>';
+ }
  setupInvoiceNumberFields($('#invoiceControlList'));
- if(focus){const target=focus.invoiceId?document.getElementById('invoice-card-'+focus.invoiceId):document.getElementById('invoice-sale-'+focus.saleId);if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.classList.add('invoice-focus-highlight')}invoiceFocus=null}
+ if(focus){const target=(focus.invoiceId?document.getElementById('invoice-card-'+focus.invoiceId):null)||document.querySelector('#invoiceControlList [data-sale-id="'+focus.saleId+'"]');if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.classList.add('invoice-focus-highlight')}invoiceFocus=null}
  }catch(e){$('#invoiceControlList').textContent=e.message}}
 async function loadHome(force=true){
  try{
