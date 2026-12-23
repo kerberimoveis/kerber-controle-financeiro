@@ -830,3 +830,6 @@ main{ width:100%; max-width:none!important; }
 #peopleSettings{display:grid;gap:12px}
 #advanceMessage:empty{display:none}
 #advanceMessage{color:#347a42}
+
+/* Espaçamento entre painéis consecutivos */
+.app-content .panel + .panel, #tab-advances > .panel + .panel { margin-top: 16px; }
