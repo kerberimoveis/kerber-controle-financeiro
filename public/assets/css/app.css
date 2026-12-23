@@ -129,9 +129,7 @@ main{padding:0 14px}
 .agency-option{display:flex;align-items:center;justify-content:space-between;width:100%;padding:9px 11px;background:#222;color:var(--white);border:1px solid #383838;text-align:left;font-size:13px;font-weight:500}
 .agency-option:hover,.agency-option.active{background:#332b1c;border-color:var(--gold);color:var(--gold)}
 .agency-option.agency-none{color:#ddd}
-@media(max-width:600px){
 
-}
 .sales-filter-controls{display:grid;grid-template-columns:repeat(3,minmax(160px,1fr));gap:14px;margin:16px 0 18px;max-width:900px}
 .sales-filter-controls .field{gap:6px}
 .sales-filter-controls label{font-size:12px;color:var(--muted)}
@@ -431,10 +429,7 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
 .invoice-filter-controls{grid-template-columns:minmax(0,1fr)}
 
 }
-@media(max-width:520px){
 
-
-}
 .multi-filter{position:relative;min-width:0;margin:0;color:var(--white);font-size:14px}
 .multi-filter>summary{list-style:none;cursor:pointer;background:#101010;border:1px solid #444;border-radius:8px;padding:10px 12px;min-height:38px;color:var(--white)}
 .multi-filter>summary::-webkit-details-marker{display:none}
