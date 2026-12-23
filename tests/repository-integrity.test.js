@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
+const js = read('../public/assets/js/app.js');
+const html = read('../public/index.html');
+const api = read('../supabase/functions/financeiro-api/index.ts');
+const css = read('../public/assets/css/app.css');
+
+test('todas as operações chamadas pelo frontend têm uma rota correspondente no backend', () => {
+  const frontendActions = [...new Set([...js.matchAll(/api\(['"]([^'"]+)['"]/g)].map(match => match[1]))];
+  const backendActions = [...api.matchAll(/case "([^"]+)":/g)].map(match => match[1]);
+  for (const action of frontendActions) {
+    assert.ok(backendActions.includes(action), `Rota backend ausente: ${action}`);
+  }
+  for (const action of backendActions) {
+    assert.ok(frontendActions.includes(action), `Rota sem consumidor frontend (possível legado): ${action}`);
+  }
+});
+
+test('o agenciador é carregado, salvo, atualizado e exibido na venda', () => {
+  assert.match(html, /name="agencyBrokerId"/);
+  assert.match(js, /agencyBrokerId\.value=s\.agency_broker_id/);
+  assert.match(js, /esc\(s\.agency_broker_name\|\|'—'\)/);
+  assert.match(api, /x\.agencyBrokerId/);
+  assert.match(api, /agency_broker_id/);
+  assert.match(api, /ab\.name AS agency_broker_name/);
+});
+
+test('venda nova recebe as duas posições de nota sem depender de trigger inexistente', () => {
+  assert.match(api, /VALUES\s*\(\$\{inserted\[0\]\.id\}, 1, 'aguardando_pedido'\), \(\$\{inserted\[0\]\.id\}, 2, 'aguardando_pedido'\)/);
+});
+
+test('remoção de vendas protege notas recebidas e adiantamentos já vinculados', () => {
+  const deletion = api.slice(api.indexOf('case "sales.delete"'), api.indexOf('case "sales.setCefSigned"'));
+  assert.match(deletion, /invoice\.paid/);
+  assert.match(deletion, /financeiro\.advances/);
+  assert.match(deletion, /financeiro\.advance_deductions/);
+});
+
+test('CSS de botão de salvar nota e regra de cor existem para estados persistidos', () => {
+  assert.match(css, /\.invoice-note\[data-invoice-status\]/);
+  assert.match(css, /\.invoice-note\[data-invoice-status="aguardando_pagamento"\]/);
+  assert.match(css, /\.invoice-note\[data-invoice-status="aguardando_repasse"\]/);
+  assert.match(css, /\.save-invoice-button/);
+});
+
+test('a interface não mantém a ação de atualização automática dos campos fiscais', () => {
+  assert.doesNotMatch(js, /retryInvoiceStatus/);
+  assert.doesNotMatch(js, /onchange="retryInvoiceStatus/);
+});
