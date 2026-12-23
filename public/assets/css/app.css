@@ -830,3 +830,14 @@ main{ width:100%; max-width:none!important; }
 .advance-history-table tbody tr:hover{background:#24221e}
 @media(max-width:1050px){.advance-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.advance-history-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.advance-kpi-grid,.advance-beneficiary-grid{grid-template-columns:1fr}.advance-person-values{gap:7px}.advance-person-values strong{font-size:.84rem}.advance-history-filters{grid-template-columns:1fr}.advance-overview-secondary{align-items:flex-start;flex-direction:column}}
+
+/* Status consolidado da venda/nota na visualização compacta de Pagamentos */
+.payment-invoice-card{border-left:4px solid #c69a3a;transition:border-color .18s ease,background .18s ease}
+.payment-invoice-card.is-pending{border-left-color:#c69a3a;background:linear-gradient(110deg,rgba(198,154,58,.075),transparent 38%)}
+.payment-invoice-card.is-finalized{border-left-color:#299b65;background:linear-gradient(110deg,rgba(41,155,101,.09),transparent 38%)}
+.payment-invoice-card.is-pending .payment-invoice-header{box-shadow:inset 0 -1px 0 rgba(198,154,58,.24)}
+.payment-invoice-card.is-finalized .payment-invoice-header{box-shadow:inset 0 -1px 0 rgba(41,155,101,.25)}
+.payment-invoice-heading-main{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
+.payment-invoice-status{display:inline-flex;align-items:center;width:max-content;padding:3px 9px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.055em}
+.payment-invoice-status.is-pending{color:#f0cb72;background:rgba(198,154,58,.17);border:1px solid rgba(198,154,58,.45)}
+.payment-invoice-status.is-finalized{color:#7cdda8;background:rgba(41,155,101,.17);border:1px solid rgba(41,155,101,.45)}
