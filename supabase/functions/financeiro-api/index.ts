@@ -102,6 +102,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
                   THEN 'finalizado'
                 WHEN i.paid THEN 'aguardando_repasse'
                 WHEN i.status = 'aguardando_emissao' THEN 'pedido_recebido'
+                WHEN i.status = 'nota_emitida' THEN 'aguardando_pagamento'
                 ELSE i.status
               END,
               'net', CASE WHEN i.gross_amount IS NULL OR i.tax_rate IS NULL THEN NULL
@@ -271,7 +272,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       const gross = x.gross === "" || x.gross == null ? null : numeric(x.gross, "Valor da nota");
       const tax = x.taxRate === "" || x.taxRate == null ? null : numeric(x.taxRate, "Imposto da nota", 0, 100);
       if (date && !validDate(date)) throw new HttpError(400, "Data da nota inválida.");
-      if (["nota_emitida", "aguardando_pagamento"].includes(status) && (!date || !number || gross === null || tax === null)) {
+      if (["aguardando_pagamento"].includes(status) && (!date || !number || gross === null || tax === null)) {
         throw new HttpError(400, "Para registrar a nota emitida, informe data, número, valor e imposto.");
       }
       await db.begin(async tx => {
