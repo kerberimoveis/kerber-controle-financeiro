@@ -533,20 +533,6 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       const rows=await db.begin(async tx=>{const q=await tx.unsafe("UPDATE financeiro."+table+" SET active=$1"+(["developments","invoice_categories"].includes(table)?",updated_at=NOW()":"")+" WHERE id=$2 RETURNING id",[active,id]);if(!q.length)throw new HttpError(404,"Cadastro não encontrado.");await audit(tx,admin.id,"update",type,id,{active});return q[0]});return {ok:true,id:rows.id};
     }
     case "audit.list": return await db`SELECT a.id,a.action,a.entity_type,a.entity_id,a.details,a.created_at,ad.name AS administrator_name FROM financeiro.audit_log a LEFT JOIN financeiro.administrators ad ON ad.id=a.administrator_id ORDER BY a.created_at DESC LIMIT 300`;
-    case "summary": {
-      const [sales, invoices] = await Promise.all([
-        db`SELECT COUNT(*)::int AS sales_count,
-          COALESCE(SUM(COALESCE(gross_commission_override, gvv * commission_rate / 100)), 0) AS gross_expected,
-          COALESCE(SUM(COALESCE(gross_commission_override, gvv * commission_rate / 100) * (1 - expected_tax_rate / 100)), 0) AS net_expected
-          FROM financeiro.sales`,
-        db`SELECT COALESCE(SUM(gross_amount) FILTER (WHERE paid), 0) AS paid_gross,
-          COALESCE(SUM(gross_amount * (1 - tax_rate / 100)) FILTER (WHERE paid), 0) AS paid_net,
-          COUNT(*) FILTER (WHERE paid = FALSE AND invoice_date IS NOT NULL)::int AS pending_invoices
-          FROM financeiro.invoices`,
-      ]);
-      return { ...sales[0], ...invoices[0] };
-    }
-
     case "admins.list":
       return await db`SELECT id, name, email, active, created_at FROM financeiro.administrators ORDER BY name`;
 
