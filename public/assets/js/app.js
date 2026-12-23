@@ -162,7 +162,7 @@ function invoiceNoteView(sale,slot){
       (inv.status==='aguardando_repasse'
        ?'<button type="button" class="invoice-payment-link" onclick="openPaymentInvoice('+inv.id+')">Ir para esta nota em Pagamentos</button>'
        :'')+'</div>'
-    :locked?' ':'<footer class="invoice-note-actions"><button type="submit">Salvar nota</button>'+ (slot===2?'<button type="button" class="invoice-delete-button" onclick="deleteInvoice('+inv.id+','+slot+')">Excluir nota</button>':'')+'</footer>')+
+    :locked?' ':'<footer class="invoice-note-actions">'+ (slot===2?'<button type="button" class="invoice-delete-button" onclick="deleteInvoice('+inv.id+','+slot+')">Excluir nota</button>':'')+'</footer>')+
   '</form>'+
   (!inv.paid&&inv.status==='aguardando_pagamento'&&inv.date&&inv.number&&inv.gross!=null&&inv.taxRate!=null
    ?'<form class="invoice-payment-confirmation" onsubmit="markInvoicePaid(event,'+inv.id+')"><label>Data de recebimento<input name="receivedAt" type="date"></label><button type="submit" class="confirm-payment-button">Confirmar recebimento</button></form>'
