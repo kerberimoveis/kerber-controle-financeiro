@@ -656,6 +656,7 @@ main{ width:100%; max-width:none!important; }
   gap:16px;
   align-items:start;
 }
+.invoice-notes-grid.invoice-notes-single-column{grid-template-columns:minmax(0,1fr)}
 .invoice-sale-expanded .invoice-notes-grid{display:grid}
 .invoice-note-slot{min-width:0}
 .invoice-note{
