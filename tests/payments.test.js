@@ -1,13 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { calculatePayoutAmount, DEFAULT_PAYOUT_RATES } from '../supabase/functions/_shared/payments.js';
+import { agencyPayoutRates, calculatePayoutAmount, DEFAULT_PAYOUT_RATES } from '../supabase/functions/_shared/payments.js';
 
 test('calcula repasses sobre o valor líquido da nota', () => {
   assert.equal(calculatePayoutAmount(9400, DEFAULT_PAYOUT_RATES.broker), 4230);
   assert.equal(calculatePayoutAmount(9400, DEFAULT_PAYOUT_RATES.manager), 470);
   assert.equal(calculatePayoutAmount(9400, DEFAULT_PAYOUT_RATES.director), 235);
   assert.equal(calculatePayoutAmount(0.1, 50), 0.05);
+});
+
+test('divide os 50% destinados ao corretor e agenciador na proporção de dois para um', () => {
+  const rates = agencyPayoutRates();
+  assert.deepEqual(rates, { broker: 33.3333, agency: 16.6667 });
+  assert.equal(Number((rates.broker + rates.agency).toFixed(4)), 50);
+  assert.equal(calculatePayoutAmount(9400, rates.broker), 3133.33);
+  assert.equal(calculatePayoutAmount(9400, rates.agency), 1566.67);
+  assert.equal(calculatePayoutAmount(9400, rates.broker) + calculatePayoutAmount(9400, rates.agency), 4700);
 });
 
 test('rejeita valor líquido ou percentual de repasse inválidos', () => {
@@ -35,6 +44,11 @@ test('exibe notas recebidas na aba Pagamentos com percentuais ajustáveis', () =
   assert.match(js, /oninput="updatePayoutAmount\(this\)"/);
   assert.match(api, /case "payments\.list"/);
   assert.match(api, /case "payments\.markPayout"/);
+  assert.match(api, /recipient === "agency"/);
+  assert.match(api, /agency_paid_at = NOW\(\)/);
+  assert.match(api, /agencyPayoutRate: row\.agency_payout_rate/);
+  assert.match(js, /key:'agency',label:'Agenciador'/);
+  assert.match(js, /payment\.agency_broker_name/);
   assert.match(api, /WHEN i\.paid THEN 'aguardando_repasse'/);
   assert.match(schema, /broker_payout_amount/);
   assert.match(schema, /manager_paid_at/);
