@@ -607,6 +607,9 @@ main{ width:100%; max-width:none!important; }
   grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
   align-items:center;
   gap:16px;
+  padding-bottom:0;
+}
+.invoice-sale-expanded .invoice-sale-header{
   padding-bottom:16px;
   margin-bottom:16px;
   border-bottom:1px solid var(--line);
@@ -623,10 +626,16 @@ main{ width:100%; max-width:none!important; }
   color:var(--muted);
   white-space:nowrap;
 }
-.invoice-sale-header > span{
+.invoice-sale-actions{
   grid-column:3;
   justify-self:end;
   align-self:center;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-end;
+  gap:8px;
+}
+.invoice-sale-actions > span{
   flex:none;
   padding:7px 10px;
   border:1px solid var(--gold-border);
@@ -638,12 +647,23 @@ main{ width:100%; max-width:none!important; }
   text-align:center;
   white-space:nowrap;
 }
+.invoice-sale-toggle{
+  padding:6px 10px!important;
+  min-height:30px;
+  border:1px solid var(--gold-border)!important;
+  background:#242424!important;
+  color:var(--gold)!important;
+  font-size:11px!important;
+  white-space:nowrap;
+}
+.invoice-sale-toggle:hover{border-color:var(--gold)!important}
 .invoice-notes-grid{
-  display:grid;
+  display:none;
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:16px;
   align-items:start;
 }
+.invoice-sale-expanded .invoice-notes-grid{display:grid}
 .invoice-note-slot{min-width:0}
 .invoice-note{
   min-width:0;
@@ -674,23 +694,6 @@ main{ width:100%; max-width:none!important; }
 .invoice-note header span{color:var(--gold);font-size:15px;font-weight:800}
 .invoice-note header small{color:var(--muted)}
 .invoice-note header strong{color:#ddd;font-size:12px}
-.invoice-note-header-actions{
-  align-items:flex-end!important;
-  gap:8px!important;
-  text-align:right;
-}
-.invoice-note-toggle{
-  padding:6px 9px!important;
-  min-height:30px;
-  border:1px solid var(--gold-border)!important;
-  background:#242424!important;
-  color:var(--gold)!important;
-  font-size:11px!important;
-  white-space:nowrap;
-}
-.invoice-note-toggle:hover{border-color:var(--gold)!important}
-.invoice-note-collapsed .invoice-note-content{display:none}
-.invoice-note-collapsed{min-height:0;height:auto}
 .invoice-note-status label,.invoice-emission-fields label,.invoice-payment-confirmation label{
   display:flex;
   flex-direction:column;
@@ -781,8 +784,8 @@ main{ width:100%; max-width:none!important; }
   .invoice-sale-header{display:flex;flex-direction:column;align-items:center;text-align:center}
   .invoice-sale-details{width:100%;overflow:hidden}
   .invoice-sale-details p{font-size:11px}
+  .invoice-sale-actions{align-items:center}
   .invoice-note header{flex-wrap:wrap}
-  .invoice-note-header-actions{margin-left:auto}
   .invoice-paid-actions{align-items:flex-start;flex-direction:column}
   .invoice-payment-link{white-space:normal;text-align:center}
   .invoice-note{padding:12px}
