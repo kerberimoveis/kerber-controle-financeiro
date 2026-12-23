@@ -266,8 +266,8 @@ async function loadPayments(){
   const {payments=[]}=await api('payments.list');
   $('#paymentSummary').innerHTML='<div class="card"><small>Notas recebidas</small><b>'+payments.length+'</b></div><div class="card"><small>Total líquido recebido</small><b>'+money(payments.reduce((sum,p)=>sum+Number(p.net_amount||0),0))+'</b></div>';
   list.innerHTML=payments.length?payments.map(payment=>'<article class="payment-invoice-card" id="payment-invoice-'+Number(payment.invoice_id)+'">'+
-   '<header><div><h2>'+esc(payment.client_name)+'</h2><p>'+esc(payment.brokerage_name)+' · '+esc(payment.development)+'</p></div><strong>NF '+esc(payment.invoice_number||'—')+'</strong></header>'+
-   '<div class="payment-invoice-meta"><span>Recebida em '+formatDate(payment.received_at)+'</span><span>Valor bruto '+money(payment.gross_amount)+'</span><span>Imposto '+Number(payment.tax_rate).toLocaleString('pt-BR',{maximumFractionDigits:4})+'%</span><strong>Líquido '+money(payment.net_amount)+'</strong></div>'+
+   '<header><div><h2>'+esc(payment.client_name)+'</h2><p>'+esc(payment.brokerage_name)+' · '+esc(payment.development)+'</p></div><strong>Nota '+Number(payment.invoice_slot)+' · NF '+esc(payment.invoice_number||'—')+'</strong></header>'+
+   '<div class="payment-invoice-meta"><span>Data da nota '+formatDate(payment.invoice_date)+'</span><span>Recebida em '+formatDate(payment.received_at)+'</span><span>Valor bruto '+money(payment.gross_amount)+'</span><span>Imposto '+Number(payment.tax_rate).toLocaleString('pt-BR',{maximumFractionDigits:4})+'%</span><strong>Líquido '+money(payment.net_amount)+'</strong></div>'+
    '<div class="payment-payout-list">'+payoutRecipients.filter(recipient=>recipient.key!=='broker'||payment.broker_name).map(recipient=>renderPayoutRow(payment,recipient)).join('')+'</div>'+
   '</article>').join(''):'<p class="invoice-empty muted">Ainda não há notas recebidas.</p>';
   if(paymentFocusInvoice!==null){
