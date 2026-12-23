@@ -54,3 +54,14 @@ test('exibe notas recebidas na aba Pagamentos com percentuais ajustáveis', () =
   assert.match(schema, /manager_paid_at/);
   assert.match(schema, /director_paid_at/);
 });
+
+
+test('confirma recebimento sem parâmetro NULL sem tipo no SQL', async () => {
+  const api = fs.readFileSync(new URL('../supabase/functions/financeiro-api/index.ts', import.meta.url), 'utf8');
+  const start = api.indexOf('case "invoices.markPaid"');
+  const end = api.indexOf('case "advances.list"', start);
+  const action = api.slice(start, end);
+  assert.match(action, /const hasAgencyBroker = agencyBrokerId !== null && agencyBrokerId !== undefined/);
+  assert.match(action, /CASE WHEN \$\{hasAgencyBroker\} THEN/);
+  assert.doesNotMatch(action, /\$\{agencyBrokerId\} IS NULL/);
+});
