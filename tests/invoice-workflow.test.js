@@ -4,37 +4,67 @@ import fs from 'node:fs';
 import { calculateInvoiceNet, validateInvoiceUpdate, INVOICE_STATUSES } from '../lib/invoices.js';
 import { canAdvanceInvoiceStatus, normalizeInvoiceStatus } from '../supabase/functions/_shared/invoices.js';
 
-test('permite apenas avançar uma etapa da nota por vez', () => {
+const js = fs.readFileSync(new URL('../public/assets/js/app.js', import.meta.url), 'utf8');
+const css = fs.readFileSync(new URL('../public/assets/css/app.css', import.meta.url), 'utf8');
+const api = fs.readFileSync(new URL('../supabase/functions/financeiro-api/index.ts', import.meta.url), 'utf8');
+
+test('permite apenas avançar uma etapa da nota por vez e normaliza estados antigos', () => {
   assert.equal(canAdvanceInvoiceStatus('aguardando_pedido', 'aguardando_pedido'), true);
   assert.equal(canAdvanceInvoiceStatus('aguardando_pedido', 'pedido_recebido'), true);
-  assert.equal(canAdvanceInvoiceStatus('pedido_recebido', 'nota_emitida'), true);
-  assert.equal(canAdvanceInvoiceStatus('nota_emitida', 'aguardando_pagamento'), true);
-  assert.equal(canAdvanceInvoiceStatus('aguardando_pedido', 'nota_emitida'), false);
+  assert.equal(canAdvanceInvoiceStatus('pedido_recebido', 'aguardando_pagamento'), true);
   assert.equal(canAdvanceInvoiceStatus('aguardando_pedido', 'aguardando_pagamento'), false);
-  assert.equal(canAdvanceInvoiceStatus('nota_emitida', 'pedido_recebido'), false);
+  assert.equal(canAdvanceInvoiceStatus('aguardando_pagamento', 'pedido_recebido'), false);
   assert.equal(canAdvanceInvoiceStatus('status_invalido', 'aguardando_pedido'), false);
   assert.equal(normalizeInvoiceStatus('aguardando_emissao'), 'pedido_recebido');
-  assert.equal(canAdvanceInvoiceStatus('aguardando_emissao', 'nota_emitida'), true);
+  assert.equal(normalizeInvoiceStatus('nota_emitida'), 'aguardando_pagamento');
+  assert.equal(canAdvanceInvoiceStatus('nota_emitida', 'aguardando_pagamento'), true);
 });
 
-test('renderiza as duas notas em uma nova estrutura visual independente', () => {
-  const js = fs.readFileSync(new URL('../public/assets/js/app.js', import.meta.url), 'utf8');
-  const css = fs.readFileSync(new URL('../public/assets/css/app.css', import.meta.url), 'utf8');
-
+test('renderiza os dois cartões de nota lado a lado na estrutura atual', () => {
   assert.match(js, /invoice-notes-grid/);
-  assert.match(js, /const slots=\[note1,note2\]/);
-  assert.match(js, /invoiceNoteView\(sale,slot\)/);
-  assert.doesNotMatch(js, /nf-horizontal|nf-pair-viewport|nf-pair|nf-sale/);
+  assert.match(js, /slots\.map\(slot=>.*invoiceNoteView\(sale,slot\)/);
+  assert.match(js, /function invoiceNoteView\(sale,slot\)/);
   assert.match(css, /\.invoice-notes-grid\{[\s\S]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.doesNotMatch(js, /nf-horizontal|nf-pair-viewport|nf-pair|nf-sale/);
   assert.doesNotMatch(css, /nf-pair-viewport|nf-horizontal-item|nf-pair|nf-sale/);
 });
 
-test('exibe notas emitidas recentes em lista plana, sem agrupá-las por venda', () => {
-  const js = fs.readFileSync(new URL('../public/assets/js/app.js', import.meta.url), 'utf8');
+test('color coding cobre todos os estados e é ativado nos cartões preenchidos e vazios', () => {
+  for (const status of ['aguardando_pedido','pedido_recebido','aguardando_pagamento','aguardando_repasse','finalizado']) {
+    assert.ok(css.includes(`.invoice-note[data-invoice-status="${status}"]`), `cor ausente para ${status}`);
+  }
+  assert.match(js, /data-invoice-status="'+esc\(inv\.status\)\+'"/);
+  assert.match(js, /data-invoice-status="aguardando_pedido"/);
+  assert.match(js, /card\.dataset\.invoiceStatus=select\.value/);
+});
 
-  assert.match(js, /issuedRows=all\.filter/);
-  assert.match(js, /issuedRows\.map\(item=>\{\s*return renderIssuedInvoiceItem\(item\)/);
-  assert.match(js, /function renderIssuedInvoiceItem\(item\)/);
+test('Aguardando Pagamento exige clique explícito em Salvar Nota', () => {
+  assert.match(js, />Salvar Nota</);
+  assert.match(js, /data-save-invoice/);
+  assert.doesNotMatch(js, /retryInvoiceStatus/);
+  const saveStatus = js.slice(js.indexOf('async function saveInvoiceStatus'), js.indexOf('async function persistInvoiceStatus'));
+  assert.match(saveStatus, /status==='aguardando_pagamento'[\s\S]*?return;/);
+  assert.doesNotMatch(saveStatus, /persistInvoiceStatus/);
+  assert.match(js, /async function saveInvoice\(event,id\)/);
+  assert.match(js, /invoiceStatusHasRequiredData\(form,status\)/);
+});
+
+test('cria as duas posições de nota automaticamente para cada nova venda', () => {
+  assert.match(api, /VALUES\s*\(\$\{inserted\[0\]\.id\}, 1, 'aguardando_pedido'\), \(\$\{inserted\[0\]\.id\}, 2, 'aguardando_pedido'\)/);
+});
+
+test('permite excluir apenas a Nota Nº 2 e preserva notas recebidas ou vinculadas a adiantamentos', () => {
+  assert.match(js, /api\('invoices\.delete',\{invoiceId:id\}\)/);
+  assert.match(api, /case "invoices\.delete"/);
+  assert.match(api, /Somente a Nota Nº 2 pode ser excluída/);
+  assert.match(api, /current\.paid/);
+  assert.match(api, /financeiro\.advances WHERE invoice_id = \$\{id\}/);
+  assert.match(api, /financeiro\.advance_deductions WHERE invoice_id = \$\{id\}/);
+});
+
+test('bloqueia corrida entre edição de nota e confirmação de recebimento', () => {
+  const updateBlock = api.slice(api.indexOf('case "invoices.update"'), api.indexOf('case "invoices.delete"'));
+  assert.match(updateBlock, /FROM financeiro\.invoices WHERE id = \$\{id\} FOR UPDATE/);
 });
 
 test('calcula valor líquido da nota com imposto percentual', () => {
@@ -53,9 +83,9 @@ test('aceita fluxo antes de emitir nota sem exigir dados fiscais', () => {
   assert.equal(validateInvoiceUpdate({status:INVOICE_STATUSES.ORDER_RECEIVED}), null);
 });
 
-test('exige todos os dados fiscais ao marcar nota emitida', () => {
-  assert.match(validateInvoiceUpdate({status:INVOICE_STATUSES.ISSUED}), /informe data, número, valor e imposto/);
-  assert.equal(validateInvoiceUpdate({status:INVOICE_STATUSES.ISSUED,date:'2026-12-16',number:'NF-123',gross:1000,taxRate:6}), null);
+test('exige todos os dados fiscais em Aguardando Pagamento', () => {
+  assert.match(validateInvoiceUpdate({status:INVOICE_STATUSES.AWAITING_PAYMENT}), /informe data, número, valor e imposto/);
+  assert.equal(validateInvoiceUpdate({status:INVOICE_STATUSES.AWAITING_PAYMENT,date:'2026-12-16',number:'123',gross:1000,taxRate:6}), null);
 });
 
 test('não permite marcar paga pela edição comum', () => {
@@ -68,7 +98,6 @@ test('rejeita valor bruto ou imposto inválidos', () => {
 });
 
 test('usa máscara de moeda e porcentagem nos campos da nota', () => {
-  const js = fs.readFileSync(new URL('../public/assets/js/app.js', import.meta.url), 'utf8');
   assert.match(js, /data-invoice-format="brl"/);
   assert.match(js, /data-invoice-format="percent"/);
   assert.match(js, /function setupInvoiceNumberFields/);
