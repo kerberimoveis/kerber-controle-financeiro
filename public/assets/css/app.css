@@ -833,3 +833,13 @@ main{ width:100%; max-width:none!important; }
 
 /* Espaçamento entre painéis consecutivos */
 .app-content .panel + .panel, #tab-advances > .panel + .panel { margin-top: 16px; }
+
+/* Botão de confirmação explícita dos dados da nota fiscal */
+.invoice-note-actions .save-invoice-button{
+  background:var(--gold);
+  color:#17130a;
+  border:1px solid var(--gold);
+  min-width:140px;
+}
+.invoice-note-actions .save-invoice-button:hover{filter:brightness(1.08)}
+.invoice-note-actions .save-invoice-button[hidden]{display:none}
