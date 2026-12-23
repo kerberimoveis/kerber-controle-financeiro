@@ -90,7 +90,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
 
     case "sales.list": {
       const rows = await db`
-        SELECT s.*, br.name AS brokerage_name, b.name AS broker_name, bu.name AS builder_name,
+        SELECT s.*, br.name AS brokerage_name, b.name AS broker_name, ab.name AS agency_broker_name, bu.name AS builder_name,
           COALESCE((
             SELECT json_agg(json_build_object(
               'id', i.id, 'slot', i.invoice_slot, 'date', i.invoice_date,
@@ -116,6 +116,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         FROM financeiro.sales s
         JOIN financeiro.brokerages br ON br.id = s.brokerage_id
         LEFT JOIN financeiro.brokers b ON b.id = s.broker_id
+        LEFT JOIN financeiro.brokers ab ON ab.id = s.agency_broker_id
         LEFT JOIN financeiro.builders bu ON bu.id = s.builder_id
         ORDER BY s.signature_date DESC, s.id DESC
       `;
@@ -127,6 +128,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       if (!validDate(x.signatureDate)) throw new HttpError(400, "Informe uma data de assinatura válida.");
       const brokerageId = positiveId(x.brokerageId);
       const brokerId = x.brokerId ? positiveId(x.brokerId) : null;
+      const agencyBrokerId = x.agencyBrokerId ? positiveId(x.agencyBrokerId) : null;
       const builderId = x.builderId ? positiveId(x.builderId) : null;
       const clientName = String(x.clientName || "").trim();
       const development = String(x.development || "").trim();
@@ -142,6 +144,10 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         const validBroker = await db`SELECT id FROM financeiro.brokers WHERE id = ${brokerId} AND brokerage_id = ${brokerageId} AND active`;
         if (!validBroker.length) throw new HttpError(400, "O corretor selecionado não pertence à imobiliária informada.");
       }
+      if (agencyBrokerId) {
+        const validAgencyBroker = await db`SELECT id FROM financeiro.brokers WHERE id = ${agencyBrokerId} AND active`;
+        if (!validAgencyBroker.length) throw new HttpError(400, "O agenciador selecionado é inválido ou está inativo.");
+      }
       if (builderId) {
         const validBuilder = await db`SELECT id FROM financeiro.builders WHERE id = ${builderId} AND active`;
         if (!validBuilder.length) throw new HttpError(400, "Construtora inválida ou inativa.");
@@ -149,15 +155,15 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       const result = await db.begin(async tx => {
         const inserted = await tx`
           INSERT INTO financeiro.sales
-            (signature_date, brokerage_id, broker_id, client_name, builder_id, development,
+            (signature_date, brokerage_id, broker_id, agency_broker_id, client_name, builder_id, development,
              cef_signed, gvv, commission_rate, gross_commission_override, expected_tax_rate)
           VALUES
-            (${x.signatureDate}, ${brokerageId}, ${brokerId}, ${clientName}, ${builderId},
+            (${x.signatureDate}, ${brokerageId}, ${brokerId}, ${agencyBrokerId}, ${clientName}, ${builderId},
              ${development}, FALSE, ${gvv}, ${commissionRate}, ${override}, ${expectedTaxRate})
           RETURNING id
         `;
         await tx`INSERT INTO financeiro.invoices (sale_id, invoice_slot, status)
-          VALUES (${inserted[0].id}, 1, 'aguardando_pedido')
+          VALUES (${inserted[0].id}, 1, 'aguardando_pedido'), (${inserted[0].id}, 2, 'aguardando_pedido')
           ON CONFLICT (sale_id, invoice_slot) DO NOTHING`;
         await audit(tx, admin.id, "create", "sale", Number(inserted[0].id), { clientName });
         return inserted[0];
@@ -168,18 +174,19 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
     case "sales.update": {
       const id = positiveId(body.saleId); const x = body.sale || {};
       if (!validDate(x.signatureDate)) throw new HttpError(400, "Informe uma data de assinatura válida.");
-      const brokerageId = positiveId(x.brokerageId); const brokerId = x.brokerId ? positiveId(x.brokerId) : null; const builderId = x.builderId ? positiveId(x.builderId) : null;
+      const brokerageId = positiveId(x.brokerageId); const brokerId = x.brokerId ? positiveId(x.brokerId) : null; const agencyBrokerId = x.agencyBrokerId ? positiveId(x.agencyBrokerId) : null; const builderId = x.builderId ? positiveId(x.builderId) : null;
       const clientName = String(x.clientName || "").trim(); const development = String(x.development || "").trim();
       if (!clientName || !development) throw new HttpError(400, "Cliente e empreendimento são obrigatórios.");
       const gvv = numeric(x.gvv, "VGV"); const commissionRate = numeric(x.commissionRate, "Percentual de comissão"); const expectedTaxRate = numeric(x.expectedTaxRate, "Imposto previsto", 0, 100);
       const override = x.grossCommissionOverride === "" || x.grossCommissionOverride == null ? null : numeric(x.grossCommissionOverride, "Comissão bruta manual");
       if (!(await db`SELECT id FROM financeiro.brokerages WHERE id = ${brokerageId} AND active`).length) throw new HttpError(400, "Imobiliária inválida ou inativa.");
       if (brokerId && !(await db`SELECT id FROM financeiro.brokers WHERE id = ${brokerId} AND brokerage_id = ${brokerageId} AND active`).length) throw new HttpError(400, "O corretor selecionado não pertence à imobiliária informada.");
+      if (agencyBrokerId && !(await db`SELECT id FROM financeiro.brokers WHERE id = ${agencyBrokerId} AND active`).length) throw new HttpError(400, "O agenciador selecionado é inválido ou está inativo.");
       if (builderId && !(await db`SELECT id FROM financeiro.builders WHERE id = ${builderId} AND active`).length) throw new HttpError(400, "Construtora inválida ou inativa.");
       await db.begin(async tx => {
-        const q = await tx.unsafe("UPDATE financeiro.sales SET signature_date=$1, brokerage_id=$2, broker_id=$3, client_name=$4, builder_id=$5, development=$6, gvv=$7, commission_rate=$8, gross_commission_override=$9, expected_tax_rate=$10, updated_at=NOW() WHERE id=$11 RETURNING id", [x.signatureDate, brokerageId, brokerId, clientName, builderId, development, gvv, commissionRate, override, expectedTaxRate, id]);
+        const q = await tx.unsafe("UPDATE financeiro.sales SET signature_date=$1, brokerage_id=$2, broker_id=$3, agency_broker_id=$4, client_name=$5, builder_id=$6, development=$7, gvv=$8, commission_rate=$9, gross_commission_override=$10, expected_tax_rate=$11, updated_at=NOW() WHERE id=$12 RETURNING id", [x.signatureDate, brokerageId, brokerId, agencyBrokerId, clientName, builderId, development, gvv, commissionRate, override, expectedTaxRate, id]);
         if (!q.length) throw new HttpError(404, "Venda não encontrada.");
-        await audit(tx, admin.id, "update", "sale", id, { signatureDate: x.signatureDate, brokerageId, brokerId, clientName, builderId, development, gvv, commissionRate, grossCommissionOverride: override, expectedTaxRate });
+        await audit(tx, admin.id, "update", "sale", id, { signatureDate: x.signatureDate, brokerageId, brokerId, agencyBrokerId, clientName, builderId, development, gvv, commissionRate, grossCommissionOverride: override, expectedTaxRate });
       }); return { ok: true, id };
     }
 
@@ -198,7 +205,14 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         const rows = await tx`SELECT id, client_name, signature_date FROM financeiro.sales WHERE id = ${id} FOR UPDATE`;
         if (!rows.length) throw new HttpError(404, "Venda não encontrada.");
         const sale = rows[0];
-        const invoices = await tx`SELECT id, invoice_slot, paid FROM financeiro.invoices WHERE sale_id = ${id} ORDER BY invoice_slot`;
+        const invoices = await tx`SELECT id, invoice_slot, paid FROM financeiro.invoices WHERE sale_id = ${id} ORDER BY invoice_slot FOR UPDATE`;
+        if (invoices.some((invoice: any) => invoice.paid)) throw new HttpError(409, "Esta venda possui nota recebida e não pode ser excluída. Preserve o histórico financeiro.");
+        const invoiceIds = invoices.map((invoice: any) => Number(invoice.id));
+        if (invoiceIds.length) {
+          const linkedAdvances = await tx`SELECT id FROM financeiro.advances WHERE invoice_id = ANY(${invoiceIds}) LIMIT 1`;
+          const linkedDeductions = await tx`SELECT id FROM financeiro.advance_deductions WHERE invoice_id = ANY(${invoiceIds}) LIMIT 1`;
+          if (linkedAdvances.length || linkedDeductions.length) throw new HttpError(409, "Esta venda possui adiantamento ou desconto vinculado. Não é possível excluir seu histórico financeiro.");
+        }
         await tx`DELETE FROM financeiro.invoices WHERE sale_id = ${id}`;
         await tx`DELETE FROM financeiro.sales WHERE id = ${id}`;
         await audit(tx, admin.id, "delete", "sale", id, {
@@ -218,22 +232,6 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         if (!rows.length) { const exists = await tx`SELECT id FROM financeiro.sales WHERE id = ${id}`; if (!exists.length) throw new HttpError(404, "Venda não encontrada."); return { id, unchanged: true }; }
         await audit(tx, admin.id, "update", "sale", id, { cefSigned }); return { id, unchanged: false };
       }); return { ok: true, ...result };
-    }
-
-    case "sales.markCefSigned": {
-      const id = positiveId(body.saleId);
-      const result = await db.begin(async tx => {
-        const updated = await tx`UPDATE financeiro.sales SET cef_signed = TRUE, updated_at = NOW()
-          WHERE id = ${id} AND cef_signed = FALSE RETURNING id`;
-        if (!updated.length) {
-          const exists = await tx`SELECT id FROM financeiro.sales WHERE id = ${id}`;
-          if (!exists.length) throw new HttpError(404, "Venda não encontrada.");
-          return { id, alreadySigned: true };
-        }
-        await audit(tx, admin.id, "update", "sale", id, { cefSigned: true });
-        return { id, alreadySigned: false };
-      });
-      return { ok: true, ...result };
     }
 
     case "invoices.create": {
