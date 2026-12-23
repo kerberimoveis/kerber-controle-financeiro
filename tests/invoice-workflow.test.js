@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { calculateInvoiceNet, validateInvoiceUpdate, INVOICE_STATUSES } from '../lib/invoices.js';
-import { canAdvanceInvoiceStatus } from '../supabase/functions/_shared/invoices.js';
+import { canAdvanceInvoiceStatus, normalizeInvoiceStatus } from '../supabase/functions/_shared/invoices.js';
 
 test('permite apenas avançar uma etapa da nota por vez', () => {
   assert.equal(canAdvanceInvoiceStatus('aguardando_pedido', 'aguardando_pedido'), true);
@@ -13,6 +13,8 @@ test('permite apenas avançar uma etapa da nota por vez', () => {
   assert.equal(canAdvanceInvoiceStatus('aguardando_pedido', 'aguardando_pagamento'), false);
   assert.equal(canAdvanceInvoiceStatus('nota_emitida', 'pedido_recebido'), false);
   assert.equal(canAdvanceInvoiceStatus('status_invalido', 'aguardando_pedido'), false);
+  assert.equal(normalizeInvoiceStatus('aguardando_emissao'), 'pedido_recebido');
+  assert.equal(canAdvanceInvoiceStatus('aguardando_emissao', 'nota_emitida'), true);
 });
 
 test('renderiza as duas notas em uma nova estrutura visual independente', () => {
@@ -27,13 +29,12 @@ test('renderiza as duas notas em uma nova estrutura visual independente', () => 
   assert.doesNotMatch(css, /nf-pair-viewport|nf-horizontal-item|nf-pair|nf-sale/);
 });
 
-test('exibe notas emitidas recentes individualmente em uma coluna', () => {
+test('exibe notas emitidas recentes em lista plana, sem agrupá-las por venda', () => {
   const js = fs.readFileSync(new URL('../public/assets/js/app.js', import.meta.url), 'utf8');
-  const css = fs.readFileSync(new URL('../public/assets/css/app.css', import.meta.url), 'utf8');
 
   assert.match(js, /issuedRows=all\.filter/);
-  assert.match(js, /renderInvoiceSale\(item\.sale,\[Number\(item\.slot\)\]/);
-  assert.match(css, /\.invoice-notes-grid\.invoice-notes-single-column\{grid-template-columns:minmax\(0,1fr\)\}/);
+  assert.match(js, /issuedRows\.map\(item=>\{\s*return renderIssuedInvoiceItem\(item\)/);
+  assert.match(js, /function renderIssuedInvoiceItem\(item\)/);
 });
 
 test('calcula valor líquido da nota com imposto percentual', () => {
