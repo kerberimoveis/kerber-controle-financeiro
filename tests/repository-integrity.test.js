@@ -52,6 +52,18 @@ test('CSS de botão de salvar nota e regra de cor existem para estados persistid
   assert.match(css, /\.save-invoice-button/);
 });
 
+test('CSS mantém blocos balanceados e não carrega classes da interface antiga', () => {
+  const cleanCss = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(["'])(?:\\\\.|(?!\\1)[^\\\\])*?\\1/g, '');
+  let depth = 0;
+  for (const char of cleanCss) {
+    if (char === '{') depth++;
+    if (char === '}') depth--;
+    assert.ok(depth >= 0, 'CSS contém fechamento de bloco sem abertura');
+  }
+  assert.equal(depth, 0, 'CSS contém blocos sem fechamento');
+  assert.doesNotMatch(css, /\.invoice-card\\b|\.invoice-payouts\\b|\.invoice-sale-summary\\b|\.invoice-sort-control\\b|\.settings-heading\\b|\.tabs\\b/);
+});
+
 test('a interface não mantém a ação de atualização automática dos campos fiscais', () => {
   assert.doesNotMatch(js, /retryInvoiceStatus/);
   assert.doesNotMatch(js, /onchange="retryInvoiceStatus/);
