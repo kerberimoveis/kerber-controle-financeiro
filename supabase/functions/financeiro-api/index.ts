@@ -390,16 +390,24 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
     }
 
     case "advances.list": {
-      const people = await db`SELECT p.*, b.name AS brokerage_name FROM financeiro.payout_people p LEFT JOIN financeiro.brokerages b ON b.id=p.brokerage_id ORDER BY p.role,b.name,p.name`;
-      const advances = await db`SELECT a.*, p.name AS person_name,p.role, i.invoice_number,
-        coalesce((SELECT sum(d.amount) FROM financeiro.advance_deductions d WHERE d.advance_id=a.id),0) AS deducted,
-        a.total-coalesce((SELECT sum(d.amount) FROM financeiro.advance_deductions d WHERE d.advance_id=a.id),0) AS balance
-        FROM financeiro.advances a JOIN financeiro.payout_people p ON p.id=a.person_id
-        LEFT JOIN financeiro.invoices i ON i.id=a.invoice_id ORDER BY a.id DESC`;
-      const invoices = await db`SELECT i.id,i.invoice_number,s.client_name,s.broker_id,s.agency_broker_id,s.brokerage_id
-        FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id
-        WHERE i.invoice_number IS NOT NULL AND NOT i.paid AND i.status IN ('aguardando_pagamento','nota_emitida') ORDER BY i.id DESC`;
-      return {people,advances,invoices};
+      const [people, advances, invoices, settingRows] = await Promise.all([
+        db`SELECT p.*, b.name AS brokerage_name FROM financeiro.payout_people p LEFT JOIN financeiro.brokerages b ON b.id=p.brokerage_id ORDER BY p.role,b.name,p.name`,
+        db`SELECT a.*, p.name AS person_name,p.role, i.invoice_number,
+          coalesce((SELECT sum(d.amount) FROM financeiro.advance_deductions d WHERE d.advance_id=a.id),0) AS deducted,
+          a.total-coalesce((SELECT sum(d.amount) FROM financeiro.advance_deductions d WHERE d.advance_id=a.id),0) AS balance
+          FROM financeiro.advances a JOIN financeiro.payout_people p ON p.id=a.person_id
+          LEFT JOIN financeiro.invoices i ON i.id=a.invoice_id ORDER BY a.id DESC`,
+        db`SELECT i.id,i.invoice_number,i.gross_amount,i.tax_rate,s.client_name,s.broker_id,s.agency_broker_id,s.brokerage_id
+          FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id
+          WHERE i.invoice_number IS NOT NULL AND NOT i.paid AND i.status IN ('aguardando_pagamento','nota_emitida') ORDER BY i.id DESC`,
+        db`SELECT setting_key,setting_value FROM financeiro.system_settings WHERE setting_key IN ('broker_payout_rate','manager_payout_rate','director_payout_rate')`
+      ]);
+      const rates: Record<string, number> = {...DEFAULT_PAYOUT_RATES};
+      for (const row of settingRows) {
+        const key=String(row.setting_key).replace("_payout_rate","");
+        if(key in rates) rates[key]=numeric(row.setting_value,"Percentual padrão de repasse",0,100);
+      }
+      return {people,advances,invoices,rates};
     }
     case "advances.rename": {
       const id=positiveId(body.personId), name=String(body.name||"").trim();
@@ -419,9 +427,21 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         const p=await tx`SELECT * FROM financeiro.payout_people WHERE id=${personId} FOR UPDATE`;
         if(!p.length) throw new HttpError(404,"Beneficiário não encontrado.");
         if(invoiceId){
-          const inv=await tx`SELECT i.id,s.broker_id,s.agency_broker_id,s.brokerage_id FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id WHERE i.id=${invoiceId} AND NOT i.paid AND i.invoice_number IS NOT NULL AND i.status IN ('aguardando_pagamento','nota_emitida') FOR UPDATE OF i`;
+          const inv=await tx`SELECT i.id,i.gross_amount,i.tax_rate,s.broker_id,s.agency_broker_id,s.brokerage_id FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id WHERE i.id=${invoiceId} AND NOT i.paid AND i.invoice_number IS NOT NULL AND i.status IN ('aguardando_pagamento','nota_emitida') FOR UPDATE OF i`;
           if(!inv.length) throw new HttpError(409,"A nota não está disponível para adiantamento.");
-          if((p[0].role==="broker"&&Number(p[0].broker_id)!==Number(inv[0].broker_id)&&Number(p[0].broker_id)!==Number(inv[0].agency_broker_id))||(p[0].role==="manager"&&Number(p[0].brokerage_id)!==Number(inv[0].brokerage_id))) throw new HttpError(400,"Beneficiário incompatível com a nota.");
+          const current=inv[0];
+          const isBroker=p[0].role==="broker"&&(Number(p[0].broker_id)===Number(current.broker_id)||Number(p[0].broker_id)===Number(current.agency_broker_id));
+          const isManager=p[0].role==="manager"&&Number(p[0].brokerage_id)===Number(current.brokerage_id);
+          const isDirector=p[0].role==="director";
+          if(!isBroker&&!isManager&&!isDirector) throw new HttpError(400,"Beneficiário incompatível com a nota.");
+          if(current.gross_amount==null||current.tax_rate==null) throw new HttpError(409,"A nota está sem valor ou imposto válidos.");
+          const settingRows=await tx`SELECT setting_key,setting_value FROM financeiro.system_settings WHERE setting_key IN ('broker_payout_rate','manager_payout_rate','director_payout_rate')`;
+          const rates:Record<string,number>={...DEFAULT_PAYOUT_RATES};
+          for(const row of settingRows){const key=String(row.setting_key).replace("_payout_rate","");if(key in rates)rates[key]=numeric(row.setting_value,"Percentual de repasse",0,100);}
+          const rate=p[0].role==="manager"?rates.manager:p[0].role==="director"?rates.director:(Number(p[0].broker_id)===Number(current.agency_broker_id)&&current.agency_broker_id!=null?agencyPayoutRates().agency:(current.agency_broker_id?agencyPayoutRates().broker:rates.broker));
+          const net=Math.round((Number(current.gross_amount)*(1-Number(current.tax_rate)/100)+Number.EPSILON)*100)/100;
+          const share=calculatePayoutAmount(net,rate);
+          if(principal>share) throw new HttpError(400,"O valor do adiantamento não pode ultrapassar a participação deste beneficiário na nota ("+share.toFixed(2)+").");
         }
         const q=await tx`INSERT INTO financeiro.advances(person_id,invoice_id,principal,interest_rate,total,note,created_by) VALUES(${personId},${invoiceId},${principal},${rate},${total},${note},${admin.id}) RETURNING id`;
         await audit(tx,admin.id,"create","advance",Number(q[0].id),{personId,invoiceId,principal,rate,total});return q[0].id;
