@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import postgres from "npm:postgres@3.4.7";
+import { calculatePayoutAmount, DEFAULT_PAYOUT_RATES } from "../_shared/payments.js";
 
 const PROJECT_URL = Deno.env.get("SUPABASE_URL")!;
 const DB_URL = Deno.env.get("SUPABASE_DB_URL")!;
@@ -282,9 +283,20 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       const receivedAt = body.receivedAt;
       if (!validDate(receivedAt)) throw new HttpError(400, "Informe uma data de recebimento válida.");
       const result = await db.begin(async tx => {
+        const payoutRows = await tx`SELECT setting_key, setting_value FROM financeiro.system_settings
+          WHERE setting_key IN ('broker_payout_rate', 'manager_payout_rate', 'director_payout_rate')`;
+        const rates: Record<string, number> = { ...DEFAULT_PAYOUT_RATES };
+        for (const row of payoutRows) {
+          const key = String(row.setting_key).replace("_payout_rate", "");
+          if (key in rates) rates[key] = numeric(row.setting_value, "Percentual padrão de repasse", 0, 100);
+        }
         const updated = await tx`
           UPDATE financeiro.invoices
-          SET paid = TRUE, status = 'paga', received_at = ${receivedAt}, updated_at = NOW()
+          SET paid = TRUE, status = 'paga', received_at = ${receivedAt},
+              broker_payout_rate = COALESCE(broker_payout_rate, ${rates.broker}),
+              manager_payout_rate = COALESCE(manager_payout_rate, ${rates.manager}),
+              director_payout_rate = COALESCE(director_payout_rate, ${rates.director}),
+              updated_at = NOW()
           WHERE id = ${id} AND paid = FALSE AND status = 'aguardando_pagamento'
             AND invoice_date IS NOT NULL AND invoice_number IS NOT NULL
             AND gross_amount IS NOT NULL AND tax_rate IS NOT NULL
@@ -299,16 +311,93 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       return { ok: true, id: result.id };
     }
 
+    case "payments.list": {
+      const [settingRows, paymentRows] = await Promise.all([
+        db`SELECT setting_key, setting_value FROM financeiro.system_settings
+          WHERE setting_key IN ('broker_payout_rate', 'manager_payout_rate', 'director_payout_rate')`,
+        db`SELECT i.id AS invoice_id, i.invoice_slot, i.invoice_number, i.invoice_date, i.received_at,
+            i.gross_amount, i.tax_rate,
+            round(i.gross_amount * (1 - i.tax_rate / 100), 2) AS net_amount,
+            i.broker_payout_rate, i.manager_payout_rate, i.director_payout_rate,
+            i.broker_payout_amount, i.manager_payout_amount, i.director_payout_amount,
+            i.broker_paid_at, i.manager_paid_at, i.director_paid_at,
+            s.id AS sale_id, s.client_name, s.development, br.name AS brokerage_name,
+            b.name AS broker_name
+          FROM financeiro.invoices i
+          JOIN financeiro.sales s ON s.id = i.sale_id
+          JOIN financeiro.brokerages br ON br.id = s.brokerage_id
+          LEFT JOIN financeiro.brokers b ON b.id = s.broker_id
+          WHERE i.paid = TRUE
+          ORDER BY i.received_at DESC, i.id DESC`,
+      ]);
+      const rates: Record<string, number> = { ...DEFAULT_PAYOUT_RATES };
+      for (const row of settingRows) {
+        const key = String(row.setting_key).replace("_payout_rate", "");
+        if (key in rates) rates[key] = numeric(row.setting_value, "Percentual padrão de repasse", 0, 100);
+      }
+      const payments = paymentRows.map((row: any) => ({
+        ...row,
+        brokerPayoutRate: row.broker_payout_rate ?? rates.broker,
+        managerPayoutRate: row.manager_payout_rate ?? rates.manager,
+        directorPayoutRate: row.director_payout_rate ?? rates.director,
+      }));
+      return { payments };
+    }
+
+    case "payments.markPayout": {
+      const id = positiveId(body.invoiceId);
+      const recipient = String(body.recipient || "");
+      const allowedRecipients = ["broker", "manager", "director"];
+      if (!allowedRecipients.includes(recipient)) throw new HttpError(400, "Destinatário de repasse inválido.");
+      const rate = numeric(body.rate, "Percentual de repasse", 0, 100);
+      const result = await db.begin(async tx => {
+        const invoice = await tx`
+          SELECT i.id, i.sale_id, i.paid, i.gross_amount, i.tax_rate, s.broker_id
+          FROM financeiro.invoices i JOIN financeiro.sales s ON s.id = i.sale_id
+          WHERE i.id = ${id} FOR UPDATE OF i
+        `;
+        if (!invoice.length) throw new HttpError(404, "Nota não encontrada.");
+        const current = invoice[0];
+        if (!current.paid) throw new HttpError(409, "O repasse só pode ser registrado após o recebimento da nota.");
+        if (recipient === "broker" && !current.broker_id) throw new HttpError(409, "Esta venda não tem corretor cadastrado para receber o repasse.");
+        if (current.gross_amount == null || current.tax_rate == null) throw new HttpError(409, "A nota recebida está sem valor ou imposto válidos.");
+        const netAmount = Math.round((
+          Number(current.gross_amount) * (1 - Number(current.tax_rate) / 100) + Number.EPSILON
+        ) * 100) / 100;
+        const amount = calculatePayoutAmount(netAmount, rate);
+        let updated;
+        if (recipient === "broker") {
+          updated = await tx`UPDATE financeiro.invoices
+            SET broker_payout_rate = ${rate}, broker_payout_amount = ${amount}, broker_paid_at = NOW(), updated_at = NOW()
+            WHERE id = ${id} AND broker_paid_at IS NULL RETURNING broker_paid_at`;
+        } else if (recipient === "manager") {
+          updated = await tx`UPDATE financeiro.invoices
+            SET manager_payout_rate = ${rate}, manager_payout_amount = ${amount}, manager_paid_at = NOW(), updated_at = NOW()
+            WHERE id = ${id} AND manager_paid_at IS NULL RETURNING manager_paid_at`;
+        } else {
+          updated = await tx`UPDATE financeiro.invoices
+            SET director_payout_rate = ${rate}, director_payout_amount = ${amount}, director_paid_at = NOW(), updated_at = NOW()
+            WHERE id = ${id} AND director_paid_at IS NULL RETURNING director_paid_at`;
+        }
+        if (!updated.length) throw new HttpError(409, "Este repasse já foi confirmado.");
+        await audit(tx, admin.id, "mark_paid", "invoice_payout", id, {
+          saleId: Number(current.sale_id), recipient, rate, amount,
+        });
+        return { recipient, rate, amount };
+      });
+      return { ok: true, ...result };
+    }
+
     case "settings.get": {
       const rows = await db`SELECT setting_key, setting_value FROM financeiro.system_settings ORDER BY setting_key`;
       const settings: Record<string, unknown> = {};
       for (const row of rows) settings[row.setting_key] = row.setting_value;
-      return { settings: { ...settings, company_name: settings.company_name ?? "Kerber Imóveis", default_tax_rate: settings.default_tax_rate ?? 0, report_email: settings.report_email ?? "kerberimoveis@gmail.com", report_timezone: settings.report_timezone ?? "America/Sao_Paulo" } };
+      return { settings: { ...settings, company_name: settings.company_name ?? "Kerber Imóveis", default_tax_rate: settings.default_tax_rate ?? 0, broker_payout_rate: settings.broker_payout_rate ?? DEFAULT_PAYOUT_RATES.broker, manager_payout_rate: settings.manager_payout_rate ?? DEFAULT_PAYOUT_RATES.manager, director_payout_rate: settings.director_payout_rate ?? DEFAULT_PAYOUT_RATES.director, report_email: settings.report_email ?? "kerberimoveis@gmail.com", report_timezone: settings.report_timezone ?? "America/Sao_Paulo" } };
     }
 
     case "settings.update": {
       const input = body.settings || {};
-      const allowed = new Set(["company_name","default_tax_rate","report_email","report_timezone","system_name","logo_url","brand_primary_color","brand_secondary_color","pdf_header","pdf_footer","pdf_fields","report_default_filters","report_brokerages","report_export_format","report_default_period","invoice_required_fields","invoice_notifications","invoice_categories_notes","invoice_followup_days","decimal_places","rounding_mode","session_timeout_minutes"]);
+      const allowed = new Set(["company_name","default_tax_rate","broker_payout_rate","manager_payout_rate","director_payout_rate","report_email","report_timezone","system_name","logo_url","brand_primary_color","brand_secondary_color","pdf_header","pdf_footer","pdf_fields","report_default_filters","report_brokerages","report_export_format","report_default_period","invoice_required_fields","invoice_notifications","invoice_categories_notes","invoice_followup_days","decimal_places","rounding_mode","session_timeout_minutes"]);
       const entries = Object.entries(input);
       if (!entries.length) throw new HttpError(400, "Nenhuma configuração foi informada.");
       for (const [key] of entries) if (!allowed.has(key)) throw new HttpError(400, "Configuração não permitida: " + key);
@@ -316,6 +405,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       for (const [key, raw] of entries) {
         if (key === "company_name") { const value = String(raw ?? "").trim(); if (!value || value.length > 120) throw new HttpError(400, "Nome da empresa inválido."); normalized[key] = value; }
         else if (key === "default_tax_rate") normalized[key] = numeric(raw, "Percentual padrão de imposto", 0, 100);
+        else if (["broker_payout_rate", "manager_payout_rate", "director_payout_rate"].includes(key)) normalized[key] = numeric(raw, "Percentual de repasse", 0, 100);
         else if (key === "report_email") { const value = String(raw ?? "").trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) throw new HttpError(400, "E-mail de relatórios inválido."); normalized[key] = value; }
         else if (key === "report_timezone") { const value = String(raw ?? "").trim(); try { new Intl.DateTimeFormat("pt-BR", { timeZone: value }); } catch { throw new HttpError(400, "Fuso horário inválido."); } normalized[key] = value; }
         else normalized[key] = raw;

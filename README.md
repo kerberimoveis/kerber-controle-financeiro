@@ -29,6 +29,7 @@ Na primeira configuração:
 - Vendas manuais, comissão bruta automática com override, imposto previsto percentual e comissão líquida prevista.
 - Até duas notas fiscais por venda, cada uma com fluxo independente.
 - Confirmação manual de pagamento com data de recebimento.
+- Repasses de notas recebidas ao corretor, gerente e diretor, calculados sobre o valor líquido; os percentuais padrão são salvos no recebimento e podem ser ajustados por nota.
 - Auditoria interna das operações administrativas.
 - Cadastro e desativação de administradores por administradores ativos.
 
