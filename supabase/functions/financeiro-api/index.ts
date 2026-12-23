@@ -466,7 +466,12 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
           const rate=p[0].role==="manager"?rates.manager:p[0].role==="director"?rates.director:(Number(p[0].broker_id)===Number(current.agency_broker_id)&&current.agency_broker_id!=null?agencyPayoutRates().agency:(current.agency_broker_id?agencyPayoutRates().broker:rates.broker));
           const net=Math.round((Number(current.gross_amount)*(1-Number(current.tax_rate)/100)+Number.EPSILON)*100)/100;
           const share=calculatePayoutAmount(net,rate);
-          if(principal>share) throw new HttpError(400,"O valor do adiantamento não pode ultrapassar a participação deste beneficiário na nota ("+share.toFixed(2)+").");
+          // Serializa adiantamentos por nota (a nota já está bloqueada com FOR UPDATE)
+          // e considera todos os lançamentos anteriores do mesmo beneficiário.
+          const priorRows=await tx`SELECT COALESCE(SUM(principal),0) AS total FROM financeiro.advances WHERE invoice_id=${invoiceId} AND person_id=${personId}`;
+          const alreadyGranted=Number(priorRows[0]?.total||0);
+          const available=Math.max(0,Math.round((share-alreadyGranted+Number.EPSILON)*100)/100);
+          if(principal>available) throw new HttpError(400,"O adiantamento excede o saldo disponível da comissão deste beneficiário nesta nota. Participação: R$ "+share.toFixed(2)+"; já adiantado: R$ "+alreadyGranted.toFixed(2)+"; disponível: R$ "+available.toFixed(2)+".");
         }
         const q=await tx`INSERT INTO financeiro.advances(person_id,invoice_id,principal,interest_rate,total,note,created_by) VALUES(${personId},${invoiceId},${principal},${rate},${total},${note},${admin.id}) RETURNING id`;
         await audit(tx,admin.id,"create","advance",Number(q[0].id),{personId,invoiceId,principal,rate,total});return q[0].id;
