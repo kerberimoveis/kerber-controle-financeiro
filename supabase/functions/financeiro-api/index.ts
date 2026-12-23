@@ -194,8 +194,34 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       if (agencyBrokerId && !(await db`SELECT id FROM financeiro.brokers WHERE id = ${agencyBrokerId} AND active`).length) throw new HttpError(400, "O agenciador selecionado é inválido ou está inativo.");
       if (builderId && !(await db`SELECT id FROM financeiro.builders WHERE id = ${builderId} AND active`).length) throw new HttpError(400, "Construtora inválida ou inativa.");
       await db.begin(async tx => {
-        const q = await tx.unsafe("UPDATE financeiro.sales SET signature_date=$1, brokerage_id=$2, broker_id=$3, agency_broker_id=$4, client_name=$5, builder_id=$6, development=$7, gvv=$8, commission_rate=$9, gross_commission_override=$10, expected_tax_rate=$11, updated_at=NOW() WHERE id=$12 RETURNING id", [x.signatureDate, brokerageId, brokerId, agencyBrokerId, clientName, builderId, development, gvv, commissionRate, override, expectedTaxRate, id]);
-        if (!q.length) throw new HttpError(404, "Venda não encontrada.");
+        const currentRows = await tx`SELECT brokerage_id, broker_id, agency_broker_id FROM financeiro.sales WHERE id = ${id} FOR UPDATE`;
+        if (!currentRows.length) throw new HttpError(404, "Venda não encontrada.");
+        const current = currentRows[0];
+        const nullableId = (value: unknown) => value == null ? null : Number(value);
+        const beneficiaryChanged =
+          Number(current.brokerage_id) !== brokerageId ||
+          nullableId(current.broker_id) !== brokerId ||
+          nullableId(current.agency_broker_id) !== agencyBrokerId;
+        if (beneficiaryChanged) {
+          const paidInvoices = await tx`SELECT id FROM financeiro.invoices
+            WHERE sale_id = ${id} AND (
+              paid OR broker_paid_at IS NOT NULL OR manager_paid_at IS NOT NULL OR director_paid_at IS NOT NULL
+            ) LIMIT 1`;
+          const linkedAdvances = await tx`SELECT a.id FROM financeiro.advances a
+            JOIN financeiro.invoices i ON i.id = a.invoice_id
+            WHERE i.sale_id = ${id} LIMIT 1`;
+          if (paidInvoices.length || linkedAdvances.length) {
+            throw new HttpError(409, "Não é possível trocar a imobiliária, corretor ou agenciador após o início do histórico financeiro desta venda.");
+          }
+        }
+        await tx`UPDATE financeiro.sales
+          SET signature_date = ${x.signatureDate}, brokerage_id = ${brokerageId},
+              broker_id = ${brokerId}, agency_broker_id = ${agencyBrokerId},
+              client_name = ${clientName}, builder_id = ${builderId}, development = ${development},
+              gvv = ${gvv}, commission_rate = ${commissionRate},
+              gross_commission_override = ${override}, expected_tax_rate = ${expectedTaxRate},
+              updated_at = NOW()
+          WHERE id = ${id}`;
         await audit(tx, admin.id, "update", "sale", id, { signatureDate: x.signatureDate, brokerageId, brokerId, agencyBrokerId, clientName, builderId, development, gvv, commissionRate, grossCommissionOverride: override, expectedTaxRate });
       }); return { ok: true, id };
     }
