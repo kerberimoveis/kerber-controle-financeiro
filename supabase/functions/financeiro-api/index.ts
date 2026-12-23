@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import postgres from "npm:postgres@3.4.7";
-import { calculatePayoutAmount, DEFAULT_PAYOUT_RATES } from "../_shared/payments.js";
+import { agencyPayoutRates, calculatePayoutAmount, DEFAULT_PAYOUT_RATES } from "../_shared/payments.js";
 import { canAdvanceInvoiceStatus, EDITABLE_INVOICE_STATUSES, normalizeInvoiceStatus } from "../_shared/invoices.js";
 
 const PROJECT_URL = Deno.env.get("SUPABASE_URL")!;
@@ -109,6 +109,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
                 WHEN i.paid
                   AND (s.broker_id IS NULL OR i.broker_paid_at IS NOT NULL)
                   AND i.manager_paid_at IS NOT NULL AND i.director_paid_at IS NOT NULL
+                  AND (s.agency_broker_id IS NULL OR i.agency_paid_at IS NOT NULL)
                   THEN 'finalizado'
                 WHEN i.paid THEN 'aguardando_repasse'
                 WHEN i.status = 'aguardando_emissao' THEN 'pedido_recebido'
@@ -139,6 +140,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       const brokerageId = positiveId(x.brokerageId);
       const brokerId = x.brokerId ? positiveId(x.brokerId) : null;
       const agencyBrokerId = x.agencyBrokerId ? positiveId(x.agencyBrokerId) : null;
+      if (agencyBrokerId && brokerId && agencyBrokerId === brokerId) throw new HttpError(400, "O agenciador deve ser diferente do corretor responsável.");
       const builderId = x.builderId ? positiveId(x.builderId) : null;
       const clientName = String(x.clientName || "").trim();
       const development = String(x.development || "").trim();
@@ -184,7 +186,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
     case "sales.update": {
       const id = positiveId(body.saleId); const x = body.sale || {};
       if (!validSignatureDate(x.signatureDate)) throw new HttpError(400, "A data de assinatura deve ser hoje ou anterior.");
-      const brokerageId = positiveId(x.brokerageId); const brokerId = x.brokerId ? positiveId(x.brokerId) : null; const agencyBrokerId = x.agencyBrokerId ? positiveId(x.agencyBrokerId) : null; const builderId = x.builderId ? positiveId(x.builderId) : null;
+      const brokerageId = positiveId(x.brokerageId); const brokerId = x.brokerId ? positiveId(x.brokerId) : null; const agencyBrokerId = x.agencyBrokerId ? positiveId(x.agencyBrokerId) : null; if (agencyBrokerId && brokerId && agencyBrokerId === brokerId) throw new HttpError(400, "O agenciador deve ser diferente do corretor responsável."); const builderId = x.builderId ? positiveId(x.builderId) : null;
       const clientName = String(x.clientName || "").trim(); const development = String(x.development || "").trim();
       if (!clientName || !development) throw new HttpError(400, "Cliente e empreendimento são obrigatórios.");
       const gvv = numeric(x.gvv, "VGV"); const commissionRate = numeric(x.commissionRate, "Percentual de comissão", 0, 100); const expectedTaxRate = numeric(x.expectedTaxRate, "Imposto previsto", 0, 100);
@@ -351,6 +353,11 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       const receivedAt = body.receivedAt;
       if (!validDate(receivedAt)) throw new HttpError(400, "Informe uma data de recebimento válida.");
       const result = await db.begin(async tx => {
+        const invoiceRows = await tx`SELECT i.id, s.agency_broker_id FROM financeiro.invoices i
+          JOIN financeiro.sales s ON s.id = i.sale_id WHERE i.id = ${id} FOR UPDATE OF i`;
+        if (!invoiceRows.length) throw new HttpError(404, "Nota não encontrada.");
+        const agencyBrokerId = invoiceRows[0].agency_broker_id;
+        const agencyRates = agencyBrokerId ? agencyPayoutRates() : null;
         const payoutRows = await tx`SELECT setting_key, setting_value FROM financeiro.system_settings
           WHERE setting_key IN ('broker_payout_rate', 'manager_payout_rate', 'director_payout_rate')`;
         const rates: Record<string, number> = { ...DEFAULT_PAYOUT_RATES };
@@ -361,7 +368,8 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         const updated = await tx`
           UPDATE financeiro.invoices
           SET paid = TRUE, status = 'paga', received_at = ${receivedAt},
-              broker_payout_rate = COALESCE(broker_payout_rate, ${rates.broker}),
+              broker_payout_rate = COALESCE(broker_payout_rate, ${agencyRates?.broker ?? rates.broker}),
+              agency_payout_rate = CASE WHEN ${agencyBrokerId} IS NULL THEN NULL ELSE COALESCE(agency_payout_rate, ${agencyRates?.agency ?? null}) END,
               manager_payout_rate = COALESCE(manager_payout_rate, ${rates.manager}),
               director_payout_rate = COALESCE(director_payout_rate, ${rates.director}),
               updated_at = NOW()
@@ -386,7 +394,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         a.total-coalesce((SELECT sum(d.amount) FROM financeiro.advance_deductions d WHERE d.advance_id=a.id),0) AS balance
         FROM financeiro.advances a JOIN financeiro.payout_people p ON p.id=a.person_id
         LEFT JOIN financeiro.invoices i ON i.id=a.invoice_id ORDER BY a.id DESC`;
-      const invoices = await db`SELECT i.id,i.invoice_number,s.client_name,s.broker_id,s.brokerage_id
+      const invoices = await db`SELECT i.id,i.invoice_number,s.client_name,s.broker_id,s.agency_broker_id,s.brokerage_id
         FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id
         WHERE i.invoice_number IS NOT NULL AND NOT i.paid AND i.status IN ('aguardando_pagamento','nota_emitida') ORDER BY i.id DESC`;
       return {people,advances,invoices};
@@ -409,9 +417,9 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         const p=await tx`SELECT * FROM financeiro.payout_people WHERE id=${personId} FOR UPDATE`;
         if(!p.length) throw new HttpError(404,"Beneficiário não encontrado.");
         if(invoiceId){
-          const inv=await tx`SELECT i.id,s.broker_id,s.brokerage_id FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id WHERE i.id=${invoiceId} AND NOT i.paid AND i.invoice_number IS NOT NULL AND i.status IN ('aguardando_pagamento','nota_emitida') FOR UPDATE OF i`;
+          const inv=await tx`SELECT i.id,s.broker_id,s.agency_broker_id,s.brokerage_id FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id WHERE i.id=${invoiceId} AND NOT i.paid AND i.invoice_number IS NOT NULL AND i.status IN ('aguardando_pagamento','nota_emitida') FOR UPDATE OF i`;
           if(!inv.length) throw new HttpError(409,"A nota não está disponível para adiantamento.");
-          if((p[0].role==="broker"&&Number(p[0].broker_id)!==Number(inv[0].broker_id))||(p[0].role==="manager"&&Number(p[0].brokerage_id)!==Number(inv[0].brokerage_id))) throw new HttpError(400,"Beneficiário incompatível com a nota.");
+          if((p[0].role==="broker"&&Number(p[0].broker_id)!==Number(inv[0].broker_id)&&Number(p[0].broker_id)!==Number(inv[0].agency_broker_id))||(p[0].role==="manager"&&Number(p[0].brokerage_id)!==Number(inv[0].brokerage_id))) throw new HttpError(400,"Beneficiário incompatível com a nota.");
         }
         const q=await tx`INSERT INTO financeiro.advances(person_id,invoice_id,principal,interest_rate,total,note,created_by) VALUES(${personId},${invoiceId},${principal},${rate},${total},${note},${admin.id}) RETURNING id`;
         await audit(tx,admin.id,"create","advance",Number(q[0].id),{personId,invoiceId,principal,rate,total});return q[0].id;
@@ -427,13 +435,15 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
             round(i.gross_amount * (1 - i.tax_rate / 100), 2) AS net_amount,
             i.broker_payout_rate, i.manager_payout_rate, i.director_payout_rate,
             i.broker_payout_amount, i.manager_payout_amount, i.director_payout_amount,
-            i.broker_paid_at, i.manager_paid_at, i.director_paid_at,
-            s.id AS sale_id, s.broker_id, s.brokerage_id, s.client_name, s.development, br.name AS brokerage_name,
-            b.name AS broker_name
+            i.broker_paid_at, i.agency_paid_at, i.manager_paid_at, i.director_paid_at,
+            i.agency_payout_rate, i.agency_payout_amount,
+            s.id AS sale_id, s.broker_id, s.agency_broker_id, s.brokerage_id, s.client_name, s.development, br.name AS brokerage_name,
+            b.name AS broker_name, ab.name AS agency_broker_name
           FROM financeiro.invoices i
           JOIN financeiro.sales s ON s.id = i.sale_id
           JOIN financeiro.brokerages br ON br.id = s.brokerage_id
           LEFT JOIN financeiro.brokers b ON b.id = s.broker_id
+          LEFT JOIN financeiro.brokers ab ON ab.id = s.agency_broker_id
           WHERE i.paid = TRUE
           ORDER BY i.received_at DESC, i.id DESC`,
       ]);
@@ -444,7 +454,9 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       }
       const payments = paymentRows.map((row: any) => ({
         ...row,
-        brokerPayoutRate: row.broker_payout_rate ?? rates.broker,
+        brokerPayoutRate: row.broker_payout_rate ?? (row.agency_broker_id ? agencyPayoutRates().broker : rates.broker),
+        agencyPayoutRate: row.agency_payout_rate ?? (row.agency_broker_id ? agencyPayoutRates().agency : null),
+        agencyPayoutAmount: row.agency_payout_amount,
         managerPayoutRate: row.manager_payout_rate ?? rates.manager,
         directorPayoutRate: row.director_payout_rate ?? rates.director,
       }));
@@ -454,12 +466,12 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
     case "payments.markPayout": {
       const id = positiveId(body.invoiceId);
       const recipient = String(body.recipient || "");
-      const allowedRecipients = ["broker", "manager", "director"];
+      const allowedRecipients = ["broker", "agency", "manager", "director"];
       if (!allowedRecipients.includes(recipient)) throw new HttpError(400, "Destinatário de repasse inválido.");
       const rate = numeric(body.rate, "Percentual de repasse", 0, 100);
       const result = await db.begin(async tx => {
         const invoice = await tx`
-          SELECT i.id, i.sale_id, i.paid, i.gross_amount, i.tax_rate, s.broker_id, s.brokerage_id
+          SELECT i.id, i.sale_id, i.paid, i.gross_amount, i.tax_rate, s.broker_id, s.agency_broker_id, s.brokerage_id
           FROM financeiro.invoices i JOIN financeiro.sales s ON s.id = i.sale_id
           WHERE i.id = ${id} FOR UPDATE OF i
         `;
@@ -467,6 +479,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         const current = invoice[0];
         if (!current.paid) throw new HttpError(409, "O repasse só pode ser registrado após o recebimento da nota.");
         if (recipient === "broker" && !current.broker_id) throw new HttpError(409, "Esta venda não tem corretor cadastrado para receber o repasse.");
+        if (recipient === "agency" && !current.agency_broker_id) throw new HttpError(409, "Esta venda não tem agenciador cadastrado para receber o repasse.");
         if (current.gross_amount == null || current.tax_rate == null) throw new HttpError(409, "A nota recebida está sem valor ou imposto válidos.");
         const netAmount = Math.round((
           Number(current.gross_amount) * (1 - Number(current.tax_rate) / 100) + Number.EPSILON
@@ -474,6 +487,8 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         const amount = calculatePayoutAmount(netAmount, rate);
         const person=recipient==="broker"
           ? await tx`SELECT id FROM financeiro.payout_people WHERE role='broker' AND broker_id=${current.broker_id}`
+          : recipient==="agency"
+          ? await tx`SELECT id FROM financeiro.payout_people WHERE role='broker' AND broker_id=${current.agency_broker_id}`
           : recipient==="manager"
           ? await tx`SELECT id FROM financeiro.payout_people WHERE role='manager' AND brokerage_id=${current.brokerage_id}`
           : await tx`SELECT id FROM financeiro.payout_people WHERE role='director' AND brokerage_id IS NULL`;
@@ -495,6 +510,10 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
           updated = await tx`UPDATE financeiro.invoices
             SET broker_payout_rate = ${rate}, broker_payout_amount = ${payable}, broker_paid_at = NOW(), updated_at = NOW()
             WHERE id = ${id} AND broker_paid_at IS NULL RETURNING broker_paid_at`;
+        } else if (recipient === "agency") {
+          updated = await tx`UPDATE financeiro.invoices
+            SET agency_payout_rate = ${rate}, agency_payout_amount = ${payable}, agency_paid_at = NOW(), updated_at = NOW()
+            WHERE id = ${id} AND agency_paid_at IS NULL RETURNING agency_paid_at`;
         } else if (recipient === "manager") {
           updated = await tx`UPDATE financeiro.invoices
             SET manager_payout_rate = ${rate}, manager_payout_amount = ${payable}, manager_paid_at = NOW(), updated_at = NOW()
