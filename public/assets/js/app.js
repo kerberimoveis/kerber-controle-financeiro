@@ -903,7 +903,6 @@ $('#advanceType').addEventListener('change',refreshAdvanceInvoices);
 $('#advanceInvoice').addEventListener('change',updateAdvanceShare);
 function updateAdvanceTotal(){const v=Number($('#advancePrincipal').value),r=Number($('#advanceRate').value);$('#advanceTotal').textContent=money(v*(1+r/100))}
 $('#advancePrincipal').addEventListener('input',updateAdvanceTotal);
-$('#advancePerson').addEventListener('change',()=>{refreshAdvanceInvoices();});
 $('#advanceRate').addEventListener('input',updateAdvanceTotal);
 $('#advanceForm').addEventListener('submit',async e=>{
  e.preventDefault();const b=e.currentTarget.querySelector('button'),msg=$('#advanceMessage');b.disabled=true;
