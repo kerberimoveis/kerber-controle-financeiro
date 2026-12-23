@@ -5,9 +5,10 @@
   "description": "Interface estática e testes do Kerber Controle Financeiro; backend no Supabase.",
   "scripts": {
     "test": "node --test tests/*.test.js",
-    "check": "node --test tests/*.test.js"
+    "check": "node --check public/assets/js/app.js && node --check lib/invoices.js && node --check supabase/functions/_shared/invoices.js && node --check supabase/functions/_shared/payments.js && npm test"
   },
   "engines": {
     "node": ">=20"
-  }
+  },
+  "type": "module"
 }
