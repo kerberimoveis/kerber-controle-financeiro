@@ -1,12 +1,12 @@
 export const EDITABLE_INVOICE_STATUSES = Object.freeze([
   "aguardando_pedido",
   "pedido_recebido",
-  "nota_emitida",
   "aguardando_pagamento",
 ]);
 
 const LEGACY_INVOICE_STATUSES = Object.freeze({
   aguardando_emissao: "pedido_recebido",
+  nota_emitida: "aguardando_pagamento",
 });
 
 export function normalizeInvoiceStatus(status) {
