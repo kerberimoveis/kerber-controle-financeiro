@@ -43,6 +43,16 @@ function validDate(value: unknown): value is string {
   const d = new Date(value + "T00:00:00.000Z");
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
+function saoPauloToday(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return values.year + "-" + values.month + "-" + values.day;
+}
+function validSignatureDate(value: unknown): value is string {
+  return validDate(value) && value <= saoPauloToday();
+}
 function positiveId(value: unknown): number {
   const n = Number(value);
   if (!Number.isSafeInteger(n) || n < 1) throw new HttpError(400, "Identificador inválido.");
@@ -125,7 +135,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
 
     case "sales.create": {
       const x = body.sale || {};
-      if (!validDate(x.signatureDate)) throw new HttpError(400, "Informe uma data de assinatura válida.");
+      if (!validSignatureDate(x.signatureDate)) throw new HttpError(400, "A data de assinatura deve ser hoje ou anterior.");
       const brokerageId = positiveId(x.brokerageId);
       const brokerId = x.brokerId ? positiveId(x.brokerId) : null;
       const agencyBrokerId = x.agencyBrokerId ? positiveId(x.agencyBrokerId) : null;
@@ -134,7 +144,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       const development = String(x.development || "").trim();
       if (!clientName || !development) throw new HttpError(400, "Cliente e empreendimento são obrigatórios.");
       const gvv = numeric(x.gvv, "VGV");
-      const commissionRate = numeric(x.commissionRate, "Percentual de comissão");
+      const commissionRate = numeric(x.commissionRate, "Percentual de comissão", 0, 100);
       const expectedTaxRate = numeric(x.expectedTaxRate, "Imposto previsto", 0, 100);
       const override = x.grossCommissionOverride === "" || x.grossCommissionOverride == null
         ? null : numeric(x.grossCommissionOverride, "Comissão bruta manual");
@@ -177,7 +187,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       const brokerageId = positiveId(x.brokerageId); const brokerId = x.brokerId ? positiveId(x.brokerId) : null; const agencyBrokerId = x.agencyBrokerId ? positiveId(x.agencyBrokerId) : null; const builderId = x.builderId ? positiveId(x.builderId) : null;
       const clientName = String(x.clientName || "").trim(); const development = String(x.development || "").trim();
       if (!clientName || !development) throw new HttpError(400, "Cliente e empreendimento são obrigatórios.");
-      const gvv = numeric(x.gvv, "VGV"); const commissionRate = numeric(x.commissionRate, "Percentual de comissão"); const expectedTaxRate = numeric(x.expectedTaxRate, "Imposto previsto", 0, 100);
+      const gvv = numeric(x.gvv, "VGV"); const commissionRate = numeric(x.commissionRate, "Percentual de comissão", 0, 100); const expectedTaxRate = numeric(x.expectedTaxRate, "Imposto previsto", 0, 100);
       const override = x.grossCommissionOverride === "" || x.grossCommissionOverride == null ? null : numeric(x.grossCommissionOverride, "Comissão bruta manual");
       if (!(await db`SELECT id FROM financeiro.brokerages WHERE id = ${brokerageId} AND active`).length) throw new HttpError(400, "Imobiliária inválida ou inativa.");
       if (brokerId && !(await db`SELECT id FROM financeiro.brokers WHERE id = ${brokerId} AND brokerage_id = ${brokerageId} AND active`).length) throw new HttpError(400, "O corretor selecionado não pertence à imobiliária informada.");
@@ -262,6 +272,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       const status = normalizeInvoiceStatus(x.status);
       const date = x.date || null;
       const number = String(x.number || "").trim() || null;
+      if (number && !/^\d+$/.test(number)) throw new HttpError(400, "O número da nota deve conter somente dígitos.");
       const gross = x.gross === "" || x.gross == null ? null : numeric(x.gross, "Valor da nota");
       const tax = x.taxRate === "" || x.taxRate == null ? null : numeric(x.taxRate, "Imposto da nota", 0, 100);
       if (!EDITABLE_INVOICE_STATUSES.includes(status)) throw new HttpError(400, "Status inválido.");
