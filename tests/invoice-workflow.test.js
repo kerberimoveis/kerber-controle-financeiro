@@ -3,15 +3,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { calculateInvoiceNet, validateInvoiceUpdate, INVOICE_STATUSES } from '../lib/invoices.js';
 
-test('renderiza as duas notas como itens irmãos de uma grade limpa', () => {
+test('renderiza as duas notas em uma nova estrutura visual independente', () => {
   const js = fs.readFileSync(new URL('../public/assets/js/app.js', import.meta.url), 'utf8');
   const css = fs.readFileSync(new URL('../public/assets/css/app.css', import.meta.url), 'utf8');
 
-  assert.match(js, /<div class="nf-pair"><div class="nf-invoice" data-slot="1">/);
-  assert.match(js, /<div class="nf-invoice" data-slot="2">/);
-  assert.doesNotMatch(js, /nf-horizontal|nf-pair-viewport|min-width:680px/);
-  assert.match(css, /#invoiceControlList \.nf-pair\{[\s\S]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
-  assert.doesNotMatch(css, /nf-pair-viewport|nf-horizontal-item|min-width:680px/);
+  assert.match(js, /class="invoice-notes-grid"/);
+  assert.match(js, /invoiceNoteView\(s,1\)/);
+  assert.match(js, /invoiceNoteView\(s,2\)/);
+  assert.doesNotMatch(js, /nf-horizontal|nf-pair-viewport|nf-pair|nf-sale/);
+  assert.match(css, /\.invoice-notes-grid\{[\s\S]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.doesNotMatch(css, /nf-pair-viewport|nf-horizontal-item|nf-pair|nf-sale/);
 });
 
 test('calcula valor líquido da nota com imposto percentual', () => {
