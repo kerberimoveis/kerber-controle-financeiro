@@ -27,7 +27,8 @@ test('exibe notas recebidas na aba Pagamentos com percentuais ajustáveis', () =
   assert.match(html, /name="manager_payout_rate"/);
   assert.match(html, /name="director_payout_rate"/);
   assert.match(js, /async function loadPayments/);
-  assert.match(js, /payment\.invoice_slot/);
+  assert.match(api, /i\.invoice_slot/);
+  assert.match(js, /payment\.invoice_number/);
   assert.match(js, /Data da nota '\+formatDate\(payment\.invoice_date\)/);
   assert.match(js, /Valor bruto '\+money\(payment\.gross_amount\)/);
   assert.match(js, /openPaymentInvoice\('\+inv\.id/);
