@@ -130,3 +130,12 @@ test('visão geral de adiantamentos apresenta saldos, beneficiários e históric
   assert.match(css, /\.advance-beneficiary-grid/);
   assert.match(css, /@media\(max-width:650px\)/);
 });
+test('pagamentos compactos consolidam status da venda com todos os beneficiários aplicáveis', () => {
+  assert.match(js, /const applicableRecipients=payoutRecipients\.filter/);
+  assert.match(js, /applicableRecipients\.every\(recipient=>Boolean\(payment\[recipient\.paidField\]\)\)/);
+  assert.match(js, /allRecipientsPaid\?'is-finalized':'is-pending'/);
+  assert.match(js, /allRecipientsPaid\?'FINALIZADA':'PENDENTE'/);
+  assert.match(css, /\.payment-invoice-card\.is-pending/);
+  assert.match(css, /\.payment-invoice-card\.is-finalized/);
+  assert.match(html, /pagamentos-status-consolidado-1/);
+});
