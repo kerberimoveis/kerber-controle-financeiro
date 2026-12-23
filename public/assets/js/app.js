@@ -129,7 +129,7 @@ function handleInvoiceSaleKeydown(viewKey,event){
 function invoiceNoteView(sale,slot){
  const inv=(sale.invoices||[]).find(item=>Number(item.slot)===slot);
  if(!inv){
-  return '<article class="invoice-note invoice-note-empty" data-invoice-slot="'+slot+'" data-invoice-status="'+esc(inv.status)+'">'+
+  return '<article class="invoice-note invoice-note-empty" data-invoice-slot="'+slot+'" data-invoice-status="aguardando_pedido">'+
    '<header><div><span>Nota aguardando número</span><small>Ainda não cadastrada</small></div></header>'+
    '<button type="button" onclick="createInvoice('+sale.id+','+slot+')">Adicionar nota</button></article>';
  }
