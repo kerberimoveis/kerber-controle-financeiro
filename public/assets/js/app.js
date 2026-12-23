@@ -520,26 +520,74 @@ async function loadInvoiceControl(force=true){try{
  if(focus){const target=(focus.invoiceId?document.getElementById('invoice-card-'+focus.invoiceId):null)||document.querySelector('#invoiceControlList [data-sale-id="'+focus.saleId+'"]');if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.classList.add('invoice-focus-highlight')}invoiceFocus=null}
  }catch(e){$('#invoiceControlList').textContent=e.message}}
 async function loadHome(force=true){
- try{
-  if(force||!salesLoaded){sales=await api('sales.list');salesLoaded=true}
-  renderHomeBrokerageFilters();
-  const dateFrom=$('#homeDateFrom')?.value||'',dateTo=$('#homeDateTo')?.value||'';
-  const filtered=sales.filter(s=>multiMatches('homeBrokerage',s.brokerage_id)&&(!dateFrom||String(s.signature_date||'').slice(0,10)>=dateFrom)&&(!dateTo||String(s.signature_date||'').slice(0,10)<=dateTo)&&multiMatches('homeBuilder',s.builder_id)&&multiMatches('homeBroker',s.broker_id));
-  const invoices=filtered.flatMap(s=>(s.invoices||[]));
-  const netExpected=filtered.reduce((sum,s)=>sum+Number(s.gross_commission_override??(Number(s.gvv||0)*Number(s.commission_rate||0)/100))*(1-Number(s.expected_tax_rate||0)/100),0);
-  const pendingInvoices=invoices.filter(i=>!i.paid&&i.date);
-  const pendingCommission=invoices.filter(i=>i.status==='aguardando_pagamento').reduce((sum,i)=>sum+Number(i.gross||0),0);
-  const currentMonth=localDateISO().slice(0,7);
-  const salesThisMonth=filtered.filter(s=>String(s.signature_date||'').slice(0,7)===currentMonth).length;
-  const items=[
-   ['Vendas esse mês',salesThisMonth],
-   ['Comissão líquida prevista',money(netExpected)],
-   ['Notas aguardando pagamento',pendingInvoices.length],
-   ['Comissão aguardando pagamento',money(pendingCommission)]
-  ];
-  $('#summary').innerHTML=items.map(([a,b])=>'<div class="card"><small>'+a+'</small><b>'+b+'</b></div>').join('');
-  $('#recent').innerHTML=filtered.slice(0,5).map(s=>'<p>'+esc(s.client_name)+' <span class="muted">· '+esc(s.brokerage_name)+' · '+money(s.gvv)+'</span></p>').join('')||'Nenhuma venda encontrada para os filtros selecionados.'
- }catch(e){$('#recent').textContent=e.message;console.error(e)}
+  try{
+   if(force||!salesLoaded){sales=await api('sales.list');salesLoaded=true}
+   renderHomeBrokerageFilters();
+   const dateFrom=$('#homeDateFrom')?.value||'',dateTo=$('#homeDateTo')?.value||'';
+   const filtered=sales.filter(s=>multiMatches('homeBrokerage',s.brokerage_id)&&(!dateFrom||String(s.signature_date||'').slice(0,10)>=dateFrom)&&(!dateTo||String(s.signature_date||'').slice(0,10)<=dateTo)&&multiMatches('homeBuilder',s.builder_id)&&multiMatches('homeBroker',s.broker_id));
+   const ratesResult=await api('advances.list');
+   const rates=ratesResult.rates||{broker:45,manager:5,director:2.5};
+   const brokerRate=Number(rates.broker??45),managerRate=Number(rates.manager??5),directorRate=Number(rates.director??2.5);
+   const agencyBrokerRate=50*2/3,agencyRate=50/3;
+   const expectedCompanyCommission=filtered.reduce((sum,s)=>{
+    const gross=Number(s.gross_commission_override??(Number(s.gvv||0)*Number(s.commission_rate||0)/100));
+    const net=gross*(1-Number(s.expected_tax_rate||0)/100);
+    const brokerShare=s.agency_broker_id!=null?50:brokerRate;
+    return sum+net*(1-(brokerShare+managerRate+directorRate)/100);
+   },0);
+   const issuedInvoices=filtered.flatMap(s=>(s.invoices||[]).filter(i=>i.status==='aguardando_pagamento'&&i.date&&i.number&&i.gross!=null&&i.taxRate!=null).map(i=>({sale:s,invoice:i,net:Number(i.net??(Number(i.gross)*(1-Number(i.taxRate)/100)))})));
+   const invoiceRecovery=new Map(issuedInvoices.map(x=>[Number(x.invoice.id),0]));
+   const availableShare=new Map();
+   const eligible=(person,sale)=>person.role==='director'||
+    (person.role==='manager'&&Number(person.brokerage_id)===Number(sale.brokerage_id))||
+    (person.role==='broker'&&(Number(person.broker_id)===Number(sale.broker_id)||Number(person.broker_id)===Number(sale.agency_broker_id)));
+   for(const row of issuedInvoices){
+    const {sale,invoice,net}=row;
+    const people=(ratesResult.people||[]).filter(p=>eligible(p,sale));
+    let totalPayoutRate=0;
+    for(const person of people){
+     const rate=person.role==='manager'?managerRate:person.role==='director'?directorRate:
+      (sale.agency_broker_id!=null?(Number(person.broker_id)===Number(sale.agency_broker_id)?agencyRate:agencyBrokerRate):brokerRate);
+     totalPayoutRate+=rate;
+     availableShare.set(Number(invoice.id)+':'+Number(person.id),Math.round((net*rate/100+Number.EPSILON)*100)/100);
+    }
+    row.companyBase=net-Math.round((net*totalPayoutRate/100+Number.EPSILON)*100)/100;
+   }
+   const advances=(ratesResult.advances||[]).filter(a=>Number(a.balance)>0).sort((a,b)=>(a.invoice_id?0:1)-(b.invoice_id?0:1)||Number(a.id)-Number(b.id));
+   for(const advance of advances){
+    let remaining=Math.max(0,Number(advance.balance));
+    const candidates=issuedInvoices.filter(row=>
+     (!advance.invoice_id||Number(row.invoice.id)===Number(advance.invoice_id))&&
+     eligible((ratesResult.people||[]).find(p=>Number(p.id)===Number(advance.person_id))||{},row.sale)
+    );
+    for(const row of candidates){
+     if(remaining<=0)break;
+     const key=Number(row.invoice.id)+':'+Number(advance.person_id);
+     const available=Number(availableShare.get(key)||0);
+     const already=Number(invoiceRecovery.get(Number(row.invoice.id))||0);
+     const usedForPerson=(row._recoveredByPerson?.get(Number(advance.person_id))||0);
+     const personCapacity=Math.max(0,available-usedForPerson);
+     const value=Math.min(remaining,personCapacity);
+     if(value>0){
+      row._recoveredByPerson=row._recoveredByPerson||new Map();
+      row._recoveredByPerson.set(Number(advance.person_id),usedForPerson+value);
+      invoiceRecovery.set(Number(row.invoice.id),already+value);
+      remaining=Math.round((remaining-value+Number.EPSILON)*100)/100;
+     }
+    }
+   }
+   const pendingCommission=issuedInvoices.reduce((sum,row)=>sum+row.companyBase+Number(invoiceRecovery.get(Number(row.invoice.id))||0),0);
+   const currentMonth=localDateISO().slice(0,7);
+   const salesThisMonth=filtered.filter(s=>String(s.signature_date||'').slice(0,7)===currentMonth).length;
+   const items=[
+    ['Vendas esse mês',salesThisMonth],
+    ['Comissão líquida prevista',money(expectedCompanyCommission)],
+    ['Notas emitidas',issuedInvoices.length],
+    ['Comissão aguardando pagamento',money(pendingCommission)]
+   ];
+   $('#summary').innerHTML=items.map(([a,b])=>'<div class="card"><small>'+a+'</small><b>'+b+'</b></div>').join('');
+   $('#recent').innerHTML=filtered.slice(0,5).map(s=>'<p>'+esc(s.client_name)+' <span class="muted">· '+esc(s.brokerage_name)+' · '+money(s.gvv)+'</span></p>').join('')||'Nenhuma venda encontrada para os filtros selecionados.'
+  }catch(e){$('#recent').textContent=e.message;console.error(e)}
 }
 let inactivityTimer=null, inactivityListenersBound=false;
 function startSessionTimeout(){
