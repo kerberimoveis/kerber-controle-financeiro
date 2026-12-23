@@ -690,6 +690,17 @@ main{ width:100%; max-width:none!important; }
 .invoice-payment-confirmation button{white-space:nowrap}
 .payments-list{display:grid;gap:14px;margin-top:16px}
 .payment-invoice-card{padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.payment-invoice-card{cursor:pointer}
+.payment-invoice-card:focus-within{outline:1px solid var(--gold-border)}
+.payment-invoice-header{display:flex;justify-content:space-between;align-items:center;gap:16px;min-width:0}
+.payment-invoice-header:focus-visible{outline:2px solid var(--gold);outline-offset:4px;border-radius:6px}
+.payment-invoice-heading-meta{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.payment-invoice-heading-meta strong{color:var(--gold);white-space:nowrap}
+.payment-invoice-heading-meta span{color:var(--green);font-size:13px;font-weight:700;white-space:nowrap}
+.payment-invoice-details{display:none}
+.payment-invoice-expanded .payment-invoice-header{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid #342f24}
+.payment-invoice-expanded .payment-invoice-details{display:block}
+
 .payment-invoice-card>header{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .payment-invoice-card>header h2{margin:0 0 5px;font-size:17px}
 .payment-invoice-card>header p{margin:0;color:var(--muted);font-size:13px}
