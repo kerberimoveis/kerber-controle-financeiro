@@ -77,3 +77,15 @@ test('Pagamentos exibe nomes dos responsáveis vinculados à imobiliária', asyn
   assert.match(js, /payment\.manager_name\)\?esc\(payment\.manager_name\)/);
   assert.match(js, /payment\.director_name\)\?esc\(payment\.director_name\)/);
 });
+
+
+test('adiantamento vinculado à nota respeita a participação líquida do beneficiário', () => {
+  const api = fs.readFileSync(new URL('../supabase/functions/financeiro-api/index.ts', import.meta.url), 'utf8');
+  const js = fs.readFileSync(new URL('../public/assets/js/app.js', import.meta.url), 'utf8');
+  assert.match(api, /const share=calculatePayoutAmount\(net,rate\)/);
+  assert.match(api, /if\(principal>share\)/);
+  assert.match(api, /gross_amount,i\.tax_rate/);
+  assert.match(js, /function advanceInvoiceShare\(person,invoice\)/);
+  assert.match(js, /Sua participação nesta nota:/);
+  assert.match(js, /input\.max=String\(share\)/);
+});
