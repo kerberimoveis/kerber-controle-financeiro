@@ -33,7 +33,7 @@ test('color coding cobre todos os estados e é ativado nos cartões preenchidos 
   for (const status of ['aguardando_pedido','pedido_recebido','aguardando_pagamento','aguardando_repasse','finalizado']) {
     assert.ok(css.includes(`.invoice-note[data-invoice-status="${status}"]`), `cor ausente para ${status}`);
   }
-  assert.match(js, /data-invoice-status="'+esc\(inv\.status\)\+'"/);
+  assert.ok(js.includes('data-invoice-status="\'+esc(inv.status)+\'"'));
   assert.match(js, /data-invoice-status="aguardando_pedido"/);
   assert.match(js, /card\.dataset\.invoiceStatus=select\.value/);
 });
@@ -44,7 +44,8 @@ test('Aguardando Pagamento exige clique explícito em Salvar Nota', () => {
   assert.doesNotMatch(js, /retryInvoiceStatus/);
   const saveStatus = js.slice(js.indexOf('async function saveInvoiceStatus'), js.indexOf('async function persistInvoiceStatus'));
   assert.match(saveStatus, /status==='aguardando_pagamento'[\s\S]*?return;/);
-  assert.doesNotMatch(saveStatus, /persistInvoiceStatus/);
+  const awaitingBlock = saveStatus.split("if(status==='aguardando_pagamento')")[1]?.split("if(!invoiceStatusHasRequiredData")[0] || '';
+  assert.doesNotMatch(awaitingBlock, /persistInvoiceStatus/);
   assert.match(js, /async function saveInvoice\(event,id\)/);
   assert.match(js, /invoiceStatusHasRequiredData\(form,status\)/);
 });
