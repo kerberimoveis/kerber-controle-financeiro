@@ -168,16 +168,23 @@ function invoiceNoteView(sale,slot){
    :'')+
  '</article>';
 }
-function renderInvoiceSale(sale,slots,viewKey,expanded,singleColumn=false){
+function renderInvoiceSale(sale,slots,viewKey,expanded){
  return '<section class="invoice-sale-view'+(expanded?' invoice-sale-expanded':'')+'" id="invoice-sale-'+viewKey+'" data-sale-id="'+sale.id+'" role="region" tabindex="0" aria-label="Notas fiscais de '+esc(sale.client_name)+'" aria-expanded="'+expanded+'" onclick="toggleInvoiceSale(\''+viewKey+'\',event)" onkeydown="handleInvoiceSaleKeydown(\''+viewKey+'\',event)">'+
   '<header class="invoice-sale-header">'+
    '<div class="invoice-sale-details"><h2>'+esc(sale.client_name)+'</h2><p>'+esc(sale.brokerage_name)+' · '+esc(sale.broker_name||'Corretor não informado')+' · '+esc(sale.builder_name||'Construtora não informada')+' · '+esc(sale.development)+'</p></div>'+
    '<div class="invoice-sale-actions"><span>'+(sale.invoices||[]).length+'/2 notas cadastradas</span></div>'+
   '</header>'+
-  '<div class="invoice-notes-grid'+(singleColumn?' invoice-notes-single-column':'')+'">'+
+  '<div class="invoice-notes-grid">'+
    slots.map(slot=>'<div class="invoice-note-slot">'+invoiceNoteView(sale,slot)+'</div>').join('')+
   '</div>'+
  '</section>';
+}
+function renderIssuedInvoiceItem(item){
+ const sale=item.sale;
+ return '<article class="invoice-issued-item" id="invoice-issued-item-'+item.id+'" data-sale-id="'+sale.id+'">'+
+  '<header class="invoice-issued-item-header"><h2>'+esc(sale.client_name)+'</h2><p>'+esc(sale.brokerage_name)+' · '+esc(sale.broker_name||'Corretor não informado')+' · '+esc(sale.builder_name||'Construtora não informada')+' · '+esc(sale.development)+'</p></header>'+
+  invoiceNoteView(sale,Number(item.slot))+
+ '</article>';
 }
 function showInvoiceStatusFeedback(message, isError=false){
  let toast=document.getElementById('invoice-status-feedback');
@@ -423,11 +430,7 @@ async function loadInvoiceControl(force=true){try{
  }
  if(sortMode==='invoices'){
   list.innerHTML=issuedRows.map(item=>{
-   const viewKey='invoice-'+item.id;
-   const focused=focus&&Number(focus.saleId)===Number(item.sale.id)&&(!focus.invoiceId||Number(focus.invoiceId)===Number(item.id));
-   if(focused)expandedInvoiceSales.add(viewKey);
-   const expanded=focused||expandedInvoiceSales.has(viewKey);
-   return renderInvoiceSale(item.sale,[Number(item.slot)],viewKey,expanded,true);
+   return renderIssuedInvoiceItem(item);
   }).join('')||'<p class="invoice-empty muted">Nenhuma nota emitida encontrada para os filtros selecionados.</p>';
  }else{
   list.innerHTML=visibleRows.map(s=>{

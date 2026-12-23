@@ -5,8 +5,17 @@ export const EDITABLE_INVOICE_STATUSES = Object.freeze([
   "aguardando_pagamento",
 ]);
 
+const LEGACY_INVOICE_STATUSES = Object.freeze({
+  aguardando_emissao: "pedido_recebido",
+});
+
+export function normalizeInvoiceStatus(status) {
+  const normalized = String(status ?? "").trim();
+  return LEGACY_INVOICE_STATUSES[normalized] || normalized;
+}
+
 export function canAdvanceInvoiceStatus(current, next) {
-  const currentIndex = EDITABLE_INVOICE_STATUSES.indexOf(current);
-  const nextIndex = EDITABLE_INVOICE_STATUSES.indexOf(next);
+  const currentIndex = EDITABLE_INVOICE_STATUSES.indexOf(normalizeInvoiceStatus(current));
+  const nextIndex = EDITABLE_INVOICE_STATUSES.indexOf(normalizeInvoiceStatus(next));
   return currentIndex >= 0 && nextIndex >= currentIndex && nextIndex <= currentIndex + 1;
 }

@@ -656,7 +656,6 @@ main{ width:100%; max-width:none!important; }
   gap:16px;
   align-items:start;
 }
-.invoice-notes-grid.invoice-notes-single-column{grid-template-columns:minmax(0,1fr)}
 .invoice-sale-expanded .invoice-notes-grid{display:grid}
 .invoice-note-slot{min-width:0}
 .invoice-note{
@@ -773,6 +772,26 @@ main{ width:100%; max-width:none!important; }
 .payment-payout-row button{white-space:nowrap}
 .payment-payout-done{align-self:center;color:var(--green);font-size:13px}
 .invoice-empty{padding:24px;border:1px solid var(--line);border-radius:12px;text-align:center}
+.invoice-issued-item{
+  display:grid;
+  gap:10px;
+  min-width:0;
+  padding:16px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--panel);
+}
+.invoice-issued-item-header{
+  position:static;
+  height:auto;
+  padding:0;
+  display:block;
+  border:0;
+  background:transparent;
+  color:var(--white);
+}
+.invoice-issued-item-header h2{margin:0 0 6px;font-size:17px}
+.invoice-issued-item-header p{margin:0;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:900px){
   .invoice-notes-grid{grid-template-columns:1fr}
 }
