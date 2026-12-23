@@ -140,6 +140,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       const brokerageId = positiveId(x.brokerageId);
       const brokerId = x.brokerId ? positiveId(x.brokerId) : null;
       const agencyBrokerId = x.agencyBrokerId ? positiveId(x.agencyBrokerId) : null;
+      if (agencyBrokerId && !brokerId) throw new HttpError(400, "Selecione o corretor responsável antes de informar um agenciador.");
       if (agencyBrokerId && brokerId && agencyBrokerId === brokerId) throw new HttpError(400, "O agenciador deve ser diferente do corretor responsável.");
       const builderId = x.builderId ? positiveId(x.builderId) : null;
       const clientName = String(x.clientName || "").trim();
@@ -186,7 +187,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
     case "sales.update": {
       const id = positiveId(body.saleId); const x = body.sale || {};
       if (!validSignatureDate(x.signatureDate)) throw new HttpError(400, "A data de assinatura deve ser hoje ou anterior.");
-      const brokerageId = positiveId(x.brokerageId); const brokerId = x.brokerId ? positiveId(x.brokerId) : null; const agencyBrokerId = x.agencyBrokerId ? positiveId(x.agencyBrokerId) : null; if (agencyBrokerId && brokerId && agencyBrokerId === brokerId) throw new HttpError(400, "O agenciador deve ser diferente do corretor responsável."); const builderId = x.builderId ? positiveId(x.builderId) : null;
+      const brokerageId = positiveId(x.brokerageId); const brokerId = x.brokerId ? positiveId(x.brokerId) : null; const agencyBrokerId = x.agencyBrokerId ? positiveId(x.agencyBrokerId) : null; if (agencyBrokerId && !brokerId) throw new HttpError(400, "Selecione o corretor responsável antes de informar um agenciador."); if (agencyBrokerId && brokerId && agencyBrokerId === brokerId) throw new HttpError(400, "O agenciador deve ser diferente do corretor responsável."); const builderId = x.builderId ? positiveId(x.builderId) : null;
       const clientName = String(x.clientName || "").trim(); const development = String(x.development || "").trim();
       if (!clientName || !development) throw new HttpError(400, "Cliente e empreendimento são obrigatórios.");
       const gvv = numeric(x.gvv, "VGV"); const commissionRate = numeric(x.commissionRate, "Percentual de comissão", 0, 100); const expectedTaxRate = numeric(x.expectedTaxRate, "Imposto previsto", 0, 100);
