@@ -259,24 +259,24 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
     case "invoices.update": {
       const id = positiveId(body.invoiceId);
       const x = body.invoice || {};
-      const currentRows = await db`SELECT id, sale_id, status, paid FROM financeiro.invoices WHERE id = ${id}`;
-      if (!currentRows.length) throw new HttpError(404, "Nota não encontrada.");
-      const current = currentRows[0];
-      if (current.paid) throw new HttpError(409, "Uma nota paga não pode ser alterada.");
-      const status = normalizeInvoiceStatus(x.status ?? current.status);
-      if (!EDITABLE_INVOICE_STATUSES.includes(status)) throw new HttpError(400, "Status inválido.");
-      if (!canAdvanceInvoiceStatus(current.status, status)) {
-        throw new HttpError(400, "Não é permitido voltar etapas no fluxo da nota.");
-      }
+      const status = normalizeInvoiceStatus(x.status);
       const date = x.date || null;
       const number = String(x.number || "").trim() || null;
       const gross = x.gross === "" || x.gross == null ? null : numeric(x.gross, "Valor da nota");
       const tax = x.taxRate === "" || x.taxRate == null ? null : numeric(x.taxRate, "Imposto da nota", 0, 100);
+      if (!EDITABLE_INVOICE_STATUSES.includes(status)) throw new HttpError(400, "Status inválido.");
       if (date && !validDate(date)) throw new HttpError(400, "Data da nota inválida.");
-      if (["aguardando_pagamento"].includes(status) && (!date || !number || gross === null || tax === null)) {
+      if (status === "aguardando_pagamento" && (!date || !number || gross === null || tax === null)) {
         throw new HttpError(400, "Para registrar a nota emitida, informe data, número, valor e imposto.");
       }
       await db.begin(async tx => {
+        const currentRows = await tx`SELECT id, sale_id, status, paid, invoice_slot FROM financeiro.invoices WHERE id = ${id} FOR UPDATE`;
+        if (!currentRows.length) throw new HttpError(404, "Nota não encontrada.");
+        const current = currentRows[0];
+        if (current.paid) throw new HttpError(409, "Uma nota paga não pode ser alterada.");
+        if (!canAdvanceInvoiceStatus(current.status, status)) {
+          throw new HttpError(400, "Não é permitido voltar etapas no fluxo da nota.");
+        }
         await tx`UPDATE financeiro.invoices
           SET invoice_date = ${date}, invoice_number = ${number}, gross_amount = ${gross},
               tax_rate = ${tax}, status = ${status}, updated_at = NOW()
@@ -286,6 +286,27 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         });
       });
       return { ok: true, status };
+    }
+
+    case "invoices.delete": {
+      const id = positiveId(body.invoiceId);
+      await db.begin(async tx => {
+        const rows = await tx`SELECT id, sale_id, invoice_slot, paid FROM financeiro.invoices WHERE id = ${id} FOR UPDATE`;
+        if (!rows.length) throw new HttpError(404, "Nota não encontrada.");
+        const current = rows[0];
+        if (Number(current.invoice_slot) !== 2) throw new HttpError(400, "Somente a Nota Nº 2 pode ser excluída.");
+        if (current.paid) throw new HttpError(409, "Uma nota recebida não pode ser excluída.");
+        const linkedAdvances = await tx`SELECT id FROM financeiro.advances WHERE invoice_id = ${id} LIMIT 1`;
+        const linkedDeductions = await tx`SELECT id FROM financeiro.advance_deductions WHERE invoice_id = ${id} LIMIT 1`;
+        if (linkedAdvances.length || linkedDeductions.length) {
+          throw new HttpError(409, "Esta nota possui adiantamento ou desconto vinculado e não pode ser excluída.");
+        }
+        await tx`DELETE FROM financeiro.invoices WHERE id = ${id}`;
+        await audit(tx, admin.id, "delete", "invoice", id, {
+          saleId: Number(current.sale_id), slot: Number(current.invoice_slot),
+        });
+      });
+      return { ok: true, id };
     }
 
     case "invoices.markPaid": {
