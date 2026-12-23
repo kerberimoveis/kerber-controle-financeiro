@@ -13,9 +13,6 @@ main{max-width:none;margin:0;padding:0 24px 28px}
 .hidden{display:none!important}
 .login{max-width:420px;margin:10vh auto;background:var(--panel);padding:32px;border:1px solid var(--line);border-radius:16px}
 .login h1{color:var(--gold);font-size:22px}
-.tabs{display:flex;gap:8px;margin:24px 0;flex-wrap:wrap}
-.tabs button{background:#242424;color:#ddd}
-.tabs button.active{background:var(--gold);color:#17130a}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:18px 0}
 .card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
 .card small{display:block;color:var(--muted);margin-bottom:10px}
@@ -73,10 +70,6 @@ details summary{cursor:pointer;color:var(--gold);padding:8px 0}
 .settings-section textarea{width:100%;padding:11px;background:#101010;border:1px solid #444;border-radius:8px;color:white;font:inherit}
 .settings-section{margin-bottom:14px}
 .settings-home{padding:0;overflow:hidden;border:1px solid #292929;background:#050505}
-.settings-heading{display:flex;align-items:flex-start;gap:12px;padding:17px 18px 14px;border-bottom:1px solid #202020}
-.settings-heading-icon{color:var(--gold);font-size:19px;line-height:1.2}
-.settings-heading h2{font-size:16px;margin:0 0 5px;font-weight:600}
-.settings-heading p{font-size:12px;color:var(--muted);margin:0}
 .settings-menu-item{width:100%;display:flex;align-items:center;gap:15px;text-align:left;padding:16px 18px;background:transparent;border:0;border-bottom:1px solid #202020;color:var(--white);cursor:pointer}
 .settings-menu-item:last-child{border-bottom:0}
 .settings-menu-item:hover{background:#111}
@@ -87,7 +80,6 @@ details summary{cursor:pointer;color:var(--gold);padding:8px 0}
 .settings-chevron{font-size:23px;color:#b9b9b9;line-height:1}
 .settings-section{margin-top:14px}
 .settings-section .panel{margin-bottom:14px}
-.notice{padding:12px;background:#292319;border:1px solid #6a552b;border-radius:8px;margin:12px 0}
 .row{display:flex;justify-content:space-between;gap:12px;align-items:center}
 .app-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:22px;width:100%;max-width:none;margin:28px 0}
 .sidebar{align-self:start;position:sticky;top:96px;background:#151515;border:1px solid var(--line);border-radius:14px;padding:18px 12px;min-height:calc(100vh - 124px)}
@@ -131,14 +123,6 @@ main{padding:0 14px}
 .invoice-number-link,.invoice-manage-link{background:transparent!important;color:var(--gold)!important;border:0!important;padding:4px 2px!important;font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .invoice-number-link:hover,.invoice-manage-link:hover{color:#f0d28a!important}
 .invoice-focus-highlight{border-color:var(--gold)!important;box-shadow:0 0 0 2px rgba(201,163,74,.22)}
-.invoice-payouts{margin-top:16px;padding-top:12px;border-top:1px solid #383838}
-.invoice-payouts h4{margin:0 0 10px;color:var(--gold);font-size:13px}
-.invoice-payouts .form-actions{display:flex;flex-wrap:wrap;gap:8px}
-.invoice-payouts button{font-size:12px;padding:8px 10px}
-.invoice-payouts button:disabled{opacity:.7;cursor:default}
-.invoice-sort-control{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}
-.invoice-sort-control label{font-size:13px;color:var(--muted)}
-.invoice-sort-control select{min-width:220px;max-width:100%}
 .agency-picker-field{position:relative}
 .agency-broker-value{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;padding:0!important;border:0!important}
 .agency-picker-toggle{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;font-weight:500}
@@ -149,17 +133,7 @@ main{padding:0 14px}
 .agency-option{display:flex;align-items:center;justify-content:space-between;width:100%;padding:9px 11px;background:#222;color:var(--white);border:1px solid #383838;text-align:left;font-size:13px;font-weight:500}
 .agency-option:hover,.agency-option.active{background:#332b1c;border-color:var(--gold);color:var(--gold)}
 .agency-option.agency-none{color:#ddd}
-.invoice-sale-summary{list-style:none;cursor:pointer;padding:16px 18px}
-.invoice-sale-summary::-webkit-details-marker{display:none}
-.invoice-sale-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.invoice-sale-heading h2{margin:0 0 5px;font-size:18px}
-.invoice-sale-meta{display:flex;align-items:center;gap:14px;white-space:nowrap}
-.invoice-sale-chevron{display:inline-block;color:var(--gold);font-size:20px;transition:transform .18s ease}
-.invoice-sale-summary:hover{background:#202020}
 @media(max-width:600px){
-.invoice-sale-heading{align-items:flex-start}
-.invoice-sale-meta{gap:7px;flex-direction:column;align-items:flex-end}
-.invoice-sale-summary{padding:14px}
 
 }
 .sales-filter-controls{display:grid;grid-template-columns:repeat(3,minmax(160px,1fr));gap:14px;margin:16px 0 18px;max-width:900px}
@@ -259,8 +233,6 @@ main{padding:0 12px 20px}
 table{min-width:760px}
 .form-actions{flex-wrap:wrap}
 .form-actions button{flex:1 1 140px}
-.invoice-sale-heading{align-items:flex-start}
-.invoice-sale-meta{white-space:normal}
 
 
 }
@@ -285,12 +257,7 @@ main{padding-left:9px;padding-right:9px}
 .catalog-toolbar button,.sales-actions button{padding:9px 10px;font-size:12px}
 .field input,.field select,.settings-section textarea{min-height:42px;font-size:16px}
 .form-actions button{flex:1 1 100%;min-height:42px}
-.invoice-sale-summary{padding:12px}
-.invoice-sale-heading{gap:8px}
-.invoice-sale-heading h2{font-size:15px;overflow-wrap:anywhere}
-.invoice-sale-meta{font-size:11px;align-items:flex-start}
 .invoice-card{padding:11px}
-.invoice-payouts .form-actions button{flex:1 1 100%}
 .delete-modal{padding:10px}
 .delete-modal-card{padding:17px}
 .delete-modal-actions{flex-wrap:wrap}
@@ -396,8 +363,6 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
   border:1px solid #403725;border-radius:12px;box-shadow:0 6px 18px #0003;
 }
 .invoice-card h3{font-weight:750;letter-spacing:.01em}
-.invoice-sale-summary{transition:background .18s}
-.invoice-sale-summary:hover{background:rgba(210,173,91,.07)}
 .invoice-focus-highlight{border-color:var(--gold)!important;box-shadow:0 0 0 3px rgba(210,173,91,.16)!important}
 .settings-home{background:#111;border-color:#393022}
 .settings-menu-item{transition:background .16s,padding .16s}
@@ -410,7 +375,6 @@ tbody tr:hover{background:rgba(210,173,91,.07)}
 }
 .login h1{font-weight:800;letter-spacing:-.025em}
 .login .form-actions button{width:100%}
-.notice{border-color:var(--gold-border);background:var(--gold-soft)}
 .delete-modal-card{border-color:#754040}
 @media(prefers-reduced-motion:reduce){
 *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
