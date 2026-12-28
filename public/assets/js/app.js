@@ -508,7 +508,8 @@ async function markPaymentPayout(invoiceId,recipient,button){
  const field=row.querySelector('.custom-advance');
  const applied=Boolean(field);
  if(applied&&!field.disabled&&!field.reportValidity())return;
- const deductionAmount=applied&&!field.disabled?Number(field.value):0;
+ const saved=paymentCache?.find(p=>Number(p.invoice_id)===invoiceId)?.payoutDrafts?.[recipient];
+ const deductionAmount=saved?.applied?Number(saved.deductionAmount):applied&&!field.disabled?Number(field.value):0;
  input.setCustomValidity('');
  if(input.value===''){input.setCustomValidity('Informe o percentual do repasse.');input.reportValidity();return}
  const rate=Number(input.value);
