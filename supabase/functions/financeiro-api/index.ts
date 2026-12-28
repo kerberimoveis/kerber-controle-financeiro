@@ -176,7 +176,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
           RETURNING id
         `;
         await tx`INSERT INTO financeiro.invoices (sale_id, invoice_slot, status)
-          VALUES (${inserted[0].id}, 1, 'aguardando_pedido'), (${inserted[0].id}, 2, 'aguardando_pedido')
+          VALUES (${inserted[0].id}, 1, 'aguardando_pedido')
           ON CONFLICT (sale_id, invoice_slot) DO NOTHING`;
         await audit(tx, admin.id, "create", "sale", Number(inserted[0].id), { clientName });
         return inserted[0];
