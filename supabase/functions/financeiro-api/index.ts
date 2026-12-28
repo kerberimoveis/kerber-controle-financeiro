@@ -513,7 +513,10 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         const key = String(row.setting_key).replace("_payout_rate", "");
         if (key in rates) rates[key] = numeric(row.setting_value, "Percentual padrão de repasse", 0, 100);
       }
+      const draftRows = await db`SELECT setting_key, setting_value FROM financeiro.system_settings WHERE setting_key LIKE 'payout_draft:%'`;
+      const drafts = Object.fromEntries(draftRows.map((d: any) => [d.setting_key, d.setting_value]));
       const payments = paymentRows.map((row: any) => ({
+        payoutDrafts: Object.fromEntries(["broker","agency","manager","director"].map(role => [role, drafts["payout_draft:"+row.invoice_id+":"+role] ?? null])),
         ...row,
         brokerPayoutRate: row.broker_payout_rate ?? (row.agency_broker_id ? agencyPayoutRates().broker : rates.broker),
         agencyPayoutRate: row.agency_payout_rate ?? (row.agency_broker_id ? agencyPayoutRates().agency : null),
@@ -522,6 +525,24 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         directorPayoutRate: row.director_payout_rate ?? rates.director,
       }));
       return { payments };
+    }
+
+    case "payments.saveDraft": {
+      const id = positiveId(body.invoiceId);
+      const recipient = String(body.recipient || "");
+      if (!["broker","agency","manager","director"].includes(recipient)) throw new HttpError(400,"Destinatário inválido.");
+      const rate = numeric(body.rate,"Percentual de repasse",0,100);
+      const deductionAmount = numeric(body.deductionAmount,"Desconto",0,1000000000);
+      const key = "payout_draft:"+id+":"+recipient;
+      await db.begin(async tx => {
+        const rows = await tx`SELECT paid, broker_paid_at, agency_paid_at, manager_paid_at, director_paid_at FROM financeiro.invoices WHERE id=${id} FOR UPDATE`;
+        if (!rows.length || !rows[0].paid || rows[0][recipient+"_paid_at"]) throw new HttpError(409,"Repasse indisponível para edição.");
+        const value = {rate,deductionAmount};
+        await tx`INSERT INTO financeiro.system_settings (setting_key,setting_value,description,updated_by,updated_at)
+          VALUES (${key},${JSON.stringify(value)}::jsonb,'Rascunho de repasse',${admin.id},NOW())
+          ON CONFLICT (setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value,updated_by=EXCLUDED.updated_by,updated_at=NOW()`;
+      });
+      return {ok:true};
     }
 
     case "payments.markPayout": {
@@ -589,6 +610,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
             WHERE id = ${id} AND director_paid_at IS NULL RETURNING director_paid_at`;
         }
         if (!updated.length) throw new HttpError(409, "Este repasse já foi confirmado.");
+        await tx`DELETE FROM financeiro.system_settings WHERE setting_key=${"payout_draft:"+id+":"+recipient}`;
         await audit(tx, admin.id, "mark_paid", "invoice_payout", id, {
           saleId: Number(current.sale_id), recipient, rate, amount, payable, deductions,
         });
