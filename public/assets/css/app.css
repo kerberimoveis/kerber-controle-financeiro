@@ -1069,3 +1069,20 @@ main{ width:100%; max-width:none!important; }
 .invoice-note .invoice-details-meta {display:flex;flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:12px 20px;margin:14px 0;padding:12px 0;border-top:1px solid #342f24;border-bottom:1px solid #342f24;color:var(--muted);font-size:13px;font-weight:400}
 .invoice-note .invoice-details-meta span {color:var(--muted);font-size:13px;font-weight:400;white-space:nowrap}
 .invoice-note .invoice-details-meta strong {color:var(--green);font-size:13px;font-weight:700;white-space:nowrap}
+
+/* Repasse: manter percentual, desconto, resumo e ação na mesma linha. */
+.payment-payout-row {display:grid;grid-template-columns:minmax(145px,1fr) 110px auto;align-items:center;gap:12px;overflow-x:auto}
+.payment-payout-row > .payment-payout-recipient {grid-column:1;align-items:flex-start;text-align:left}
+.payment-payout-row > label {grid-column:2}
+.payment-payout-row .payment-payout-actions {grid-column:3;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:10px}
+.payment-payout-row .payment-payout-actions .advance-warning {flex:0 0 auto;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:12px;width:auto;max-width:none;white-space:nowrap}
+.payment-payout-row .payment-payout-actions .advance-warning[hidden],
+.payment-payout-row .payment-payout-actions .defer-payout[hidden] {display:none!important}
+.payment-payout-row .payment-payout-actions .advance-custom-field {flex:0 0 110px}
+.payment-payout-row .payment-payout-actions .confirm-payout {flex:none;white-space:nowrap}
+.payment-payout-row .payment-payout-done {grid-column:3}
+@media(max-width:1000px) {
+ .payment-payout-row {grid-template-columns:minmax(145px,1fr) 110px auto}
+ .payment-payout-row .payment-payout-actions {grid-column:3}
+ .payment-payout-row .payment-payout-done {grid-column:3}
+}
