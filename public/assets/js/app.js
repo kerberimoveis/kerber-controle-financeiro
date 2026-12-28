@@ -148,7 +148,8 @@ function invoiceNoteView(sale,slot){
   ?[[inv.status,invoiceStatusLabels[inv.status]||inv.status]]
   :statusOrder.filter((_,index)=>index>=currentIndex&&index<=currentIndex+1).map(key=>[key,invoiceStatusLabels[key]]);
  return '<article class="invoice-note" id="invoice-card-'+inv.id+'" data-invoice-slot="'+slot+'" data-invoice-status="'+esc(inv.status)+'">'+
-  '<header><div><span>'+(inv.number?'Nota Nº '+esc(inv.number):'Nota aguardando número')+'</span><small>'+esc(invoiceStatusLabels[inv.status]||'Aguardando pedido')+'</small></div>'+'</header>'+
+  '<header><div><span>'+(inv.number?'Nota Nº '+esc(inv.number):'Nota aguardando número')+'</span><small>'+esc(invoiceStatusLabels[inv.status]||'Aguardando pedido')+'</small></div>'+
+  (inv.paid?'<div class="invoice-header-meta"><span>Data da nota '+formatDate(inv.date)+'</span><span>Recebida em '+formatDate(inv.receivedAt)+'</span><span>Valor bruto '+gross+'</span><span>Imposto '+tax+'</span><strong>Líquido '+net+'</strong></div>':'')+'</header>'+
   '<form data-invoice-id="'+inv.id+'" onsubmit="saveInvoice(event,'+inv.id+')">'+
    '<div class="invoice-note-status"><label>Status<select name="status" data-saved-status="'+inv.status+'" '+disabled+' onchange="saveInvoiceStatus(this)">'+statusOptions.map(([key,label])=>'<option value="'+key+'" '+(inv.status===key?'selected':'')+'>'+label+'</option>').join('')+'</select></label><div class="invoice-status-save-feedback" aria-live="polite"></div></div>'+
    '<div class="invoice-emission-fields '+(['aguardando_pagamento'].includes(inv.status)?'':'hidden')+'">'+
