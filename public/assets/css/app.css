@@ -976,3 +976,37 @@ main{ width:100%; max-width:none!important; }
     border-left:1px solid var(--line);
   }
 }
+
+/* Compact advance controls beside the payout confirmation. */
+.payment-payout-actions {
+  grid-column:1 / -1;
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.payment-payout-actions .advance-warning {
+  flex:0 1 auto;
+  width:auto;
+  padding:6px 10px;
+  gap:4px;
+  font-size:12px;
+}
+.payment-payout-actions .advance-warning label {
+  flex-direction:row;
+  align-items:center;
+  gap:6px;
+  font-size:12px;
+}
+.payment-payout-actions .defer-advance {
+  width:16px;
+  height:16px;
+  margin:0;
+  flex:none;
+}
+.payment-payout-actions .confirm-payout { grid-column:auto; }
+@media(max-width:640px) {
+  .payment-payout-actions { gap:8px; }
+  .payment-payout-actions .advance-warning { max-width:100%; }
+}
