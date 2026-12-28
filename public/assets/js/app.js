@@ -431,7 +431,7 @@ function renderPayoutRow(payment,recipient){
  (paidAt?'<span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>':
  '<div class="payment-payout-actions">'+
  (draft?.applied?'<div class="applied-advance" tabindex="0"><span>Descontado: '+money(deduction)+'</span><button type="button" class="cancel-advance" onclick="cancelAppliedAdvance(this)">Cancelar</button></div><div class="advance-warning"><span class="payout-payable">Pagar: '+money(gross-deduction)+'</span><span class="advance-remaining">Adiantamento restante: '+money(balance)+'</span></div>':
- outstanding.length?'<label class="advance-custom-field">Desconto (R$)<input class="custom-advance" type="number" min="0" step="0.01" max="'+Math.min(balance,gross)+'" value="'+deduction.toFixed(2)+'" oninput="this.dataset.edited=1;updateAdvancePayoutAction(this)"></label>'+
+ outstanding.length?'<label class="advance-custom-field">Desconto (R$)<input class="custom-advance" type="text" inputmode="numeric" data-max="'+Math.min(balance,gross)+'" value="'+money(deduction)+'" oninput="formatAdvanceDiscount(this)"></label>'+
  '<div class="advance-warning" hidden><span class="payout-payable"></span><span class="advance-remaining"></span></div>'+
  '<button type="button" class="defer-payout" onclick="deferAdvancePayout(this)">Descontar adiantamento</button>':'')+
  '<button type="button" class="confirm-payout" data-invoice="'+Number(payment.invoice_id)+'" data-recipient="'+esc(recipient.key)+'" onclick="markPaymentPayout(Number(this.dataset.invoice),this.dataset.recipient,this)">Pagar</button></div>')+'</div>';
@@ -490,11 +490,11 @@ function updateAdvancePayoutAction(input){
  const gross=Math.max(0,Math.round(Number(row.dataset.net)*rate)/100);
  const limit=Math.max(0,Math.min(personBalance,gross));
  if(field){
-  field.max=String(limit);
+  field.dataset.max=String(limit);
   // Nunca reescrever o valor durante a digitação do desconto.
-  if(input===rateInput&&!field.dataset.edited)field.value=limit.toFixed(2);
+  if(input===rateInput&&!field.dataset.edited)field.value=money(limit);
  }
- const amount=Number(field?.value||0);
+ const amount=advanceDiscountValue(field);
  const preview=row.querySelector('.payout-payable');
  if(preview)preview.textContent='Pagar: '+money(Math.max(0,gross-amount));
  const remaining=row.querySelector('.advance-remaining');
@@ -503,10 +503,10 @@ function updateAdvancePayoutAction(input){
 async function savePayoutDraft(){ /* Desconto aplicado somente pelo botão. */ }
 async function deferAdvancePayout(button){
  const row=button.closest('.payment-payout-row'), field=row.querySelector('.custom-advance'), rate=row.querySelector('.payout-rate'), action=row.querySelector('.confirm-payout');
- if(!field||!field.reportValidity()||!rate.reportValidity())return;
+ if(!field||!validateAdvanceDiscount(field)||!rate.reportValidity())return;
  button.disabled=true;
  try{
-  await api('payments.applyAdvance',{invoiceId:Number(action.dataset.invoice),recipient:action.dataset.recipient,rate:Number(rate.value),deductionAmount:Number(field.value)});
+  await api('payments.applyAdvance',{invoiceId:Number(action.dataset.invoice),recipient:action.dataset.recipient,rate:Number(rate.value),deductionAmount:advanceDiscountValue(field)});
   await loadPayments();
  }catch(error){alert(error.message);button.disabled=false}
 }
@@ -523,9 +523,9 @@ async function markPaymentPayout(invoiceId,recipient,button){
  const input=row.querySelector('.payout-rate');
  const field=row.querySelector('.custom-advance');
  const applied=Boolean(field);
- if(applied&&!field.disabled&&!field.reportValidity())return;
+ if(applied&&!field.disabled&&!validateAdvanceDiscount(field))return;
  const saved=paymentCache?.find(p=>Number(p.invoice_id)===invoiceId)?.payoutDrafts?.[recipient];
- const deductionAmount=saved?.applied?Number(saved.deductionAmount):applied&&!field.disabled?Number(field.value):0;
+ const deductionAmount=saved?.applied?Number(saved.deductionAmount):applied&&!field.disabled?advanceDiscountValue(field):0;
  input.setCustomValidity('');
  if(input.value===''){input.setCustomValidity('Informe o percentual do repasse.');input.reportValidity();return}
  const rate=Number(input.value);
@@ -1161,3 +1161,21 @@ document.addEventListener('reset',()=>{
 });
 document.addEventListener('visibilitychange',applyFinanceSync);
 window.addEventListener('focus',applyFinanceSync);
+
+function advanceDiscountValue(field){
+ const digits=String(field?.value||'').replace(/\D/g,'');
+ return Number(digits||0)/100;
+}
+function validateAdvanceDiscount(field){
+ const amount=advanceDiscountValue(field),limit=Number(field.dataset.max||0);
+ field.setCustomValidity(amount>limit+0.000001?'O desconto não pode ultrapassar o saldo disponível.':'');
+ return field.reportValidity();
+}
+function formatAdvanceDiscount(field){
+ const amount=advanceDiscountValue(field);
+ field.dataset.edited='1';
+ field.value=money(amount);
+ field.setCustomValidity('');
+ field.setSelectionRange(field.value.length,field.value.length);
+ updateAdvancePayoutAction(field);
+}
