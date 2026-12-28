@@ -428,7 +428,7 @@ function renderPayoutRow(payment,recipient){
  (!paidAt&&balance&&!draft?.applied?'<span class="advance-balance">Adiantamento pendente: '+money(balance)+'</span>':'')+
  '<span class="payment-payout-status">'+(paidAt?'PAGO':'PENDENTE')+'</span></div>'+
  '<label>Percentual (%)<input type="number" min="0" max="100" step=".0001" class="payout-rate" required value="'+Number(rate)+'" '+(paidAt||draft?.applied?'disabled':'')+' oninput="updatePayoutAmount(this)" onchange="savePayoutDraft(this)"></label>'+
- (paidAt?'<span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>':
+ (paidAt?'<span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>'+receiptField('payment',Number(payment.invoice_id),recipient.key):
  '<div class="payment-payout-actions">'+
  (draft?.applied?'<div class="applied-advance" tabindex="0"><button type="button" class="defer-payout" disabled>DESCONTADO</button><button type="button" class="cancel-advance" onclick="cancelAppliedAdvance(this)">Cancelar</button></div><div class="advance-warning"><span class="payout-payable">Pagar: '+money(gross-deduction)+'</span><span class="advance-remaining">Adiantamento restante: '+money(balance)+'</span></div>':
  outstanding.length?'<label class="advance-custom-field">Desconto (R$)<input class="custom-advance" type="text" inputmode="numeric" data-max="'+Math.min(balance,gross)+'" value="'+money(deduction)+'" oninput="formatAdvanceDiscount(this)"></label>'+
@@ -436,6 +436,11 @@ function renderPayoutRow(payment,recipient){
  '<button type="button" class="defer-payout" onclick="deferAdvancePayout(this)">Descontar adiantamento</button>':'')+
  '<button type="button" class="confirm-payout" data-invoice="'+Number(payment.invoice_id)+'" data-recipient="'+esc(recipient.key)+'" onclick="markPaymentPayout(Number(this.dataset.invoice),this.dataset.recipient,this)">Pagar</button></div>')+'</div>';
 }
+let receiptCache={};
+async function loadReceipts(){receiptCache=(await api('receipts.list')).receipts||{}}
+function receiptField(kind,id,recipient=''){const key='receipt:'+kind+':'+id+(kind==='payment'?':'+recipient:'');const saved=receiptCache[key];return '<span class="receipt-field">'+(saved?'<button type="button" class="secondary" onclick="openReceipt(\''+kind+'\','+id+',\''+recipient+'\')">Ver comprovante</button>':'')+'<label class="receipt-upload">'+(saved?'Substituir comprovante':'Enviar comprovante')+'<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onchange="uploadReceipt(this,\''+kind+'\','+id+',\''+recipient+'\')"></label></span>'}
+async function uploadReceipt(input,kind,id,recipient){const file=input.files[0];if(!file)return;if(file.size>5242880){alert('O arquivo deve ter até 5 MB.');input.value='';return}input.disabled=true;try{const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(file)});await api('receipts.upload',{kind,id,recipient,name:file.name,mime:file.type,data});await loadReceipts();if(kind==='payment')await loadPayments(false);else renderAdvanceHistory()}catch(e){alert(e.message)}finally{input.disabled=false;input.value=''}}
+async function openReceipt(kind,id,recipient){const tab=window.open('about:blank','_blank');try{const {url}=await api('receipts.open',{kind,id,recipient});if(tab)tab.location.href=url;else window.location.href=url}catch(e){if(tab)tab.close();alert(e.message)}}
 let paymentCache=null;
 async function loadPayments(force=true){
  const list=$('#paymentsList');
@@ -445,6 +450,7 @@ async function loadPayments(force=true){
    const [result]=await Promise.all([api('payments.list'),salesLoaded?Promise.resolve():api('sales.list').then(data=>{sales=data;salesLoaded=true})]);
    paymentCache=result.payments||[];
    advanceData=await api('advances.list');
+   await loadReceipts();
   }
   multiRender('payment');
   const search=normalizeFilterSearch($('#paymentSearch')?.value||''),from=$('#paymentDateFrom')?.value||'',to=$('#paymentDateTo')?.value||'';
@@ -995,6 +1001,7 @@ function renderAdvanceBeneficiaryOptions(){
 async function loadAdvances(){
  try{
   advanceData=await api('advances.list');
+  await loadReceipts();
   renderAdvanceBeneficiaryOptions();refreshAdvanceInvoices();renderAdvanceOverview();renderAdvanceHistory();
  }catch(e){$('#advanceOverview').innerHTML='<p class="muted">'+esc(e.message)+'</p>';$('#advanceList').textContent=e.message}
 }
@@ -1096,7 +1103,7 @@ function updateAdvanceShare(){
 }
 function renderAdvanceHistory(){
  const rows=advanceFilteredRows();
- $('#advanceList').innerHTML=rows.length?'<div class="advance-table-wrap"><table class="advance-history-table"><thead><tr><th>Data</th><th>Beneficiário</th><th>Origem</th><th>Concedido</th><th>Total previsto</th><th>Descontado</th><th>Saldo</th></tr></thead><tbody>'+rows.map(a=>'<tr><td>'+formatDate(a.created_at)+'</td><td><strong>'+esc(a.person_name)+'</strong><small>'+esc(a.brokerage_name||'')+'</small></td><td>'+(a.invoice_id?'Nota Nº '+esc(a.invoice_number||'—')+' · '+esc(a.client_name||''):'Avulso')+'</td><td>'+money(a.principal)+'</td><td>'+money(a.total)+'</td><td>'+money(a.deducted)+'</td><td><strong class="'+(Number(a.balance)>0.009?'advance-open-value':'advance-settled-value')+'">'+money(Math.max(0,Number(a.balance||0)))+'</strong></td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Nenhum adiantamento encontrado para os filtros selecionados.</p>';
+ $('#advanceList').innerHTML=rows.length?'<div class="advance-table-wrap"><table class="advance-history-table"><thead><tr><th>Data</th><th>Beneficiário</th><th>Origem</th><th>Concedido</th><th>Total previsto</th><th>Descontado</th><th>Saldo</th></tr></thead><tbody>'+rows.map(a=>'<tr><td>Pago em '+formatDate(a.created_at)+receiptField('advance',Number(a.id))+'</td><td><strong>'+esc(a.person_name)+'</strong><small>'+esc(a.brokerage_name||'')+'</small></td><td>'+(a.invoice_id?'Nota Nº '+esc(a.invoice_number||'—')+' · '+esc(a.client_name||''):'Avulso')+'</td><td>'+money(a.principal)+'</td><td>'+money(a.total)+'</td><td>'+money(a.deducted)+'</td><td><strong class="'+(Number(a.balance)>0.009?'advance-open-value':'advance-settled-value')+'">'+money(Math.max(0,Number(a.balance||0)))+'</strong></td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Nenhum adiantamento encontrado para os filtros selecionados.</p>';
 }
 ['advanceHistoryPerson','advanceHistoryBrokerage','advanceHistoryFrom','advanceHistoryTo'].forEach(id=>$('#'+id)?.addEventListener('change',renderAdvanceHistory));
 
