@@ -660,6 +660,40 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       return { ok: true, ...result };
     }
 
+    case "receipts.upload": {
+      const kind=String(body.kind||""), id=positiveId(body.id), recipient=String(body.recipient||"");
+      if(kind!=="advance"&&kind!=="payment") throw new HttpError(400,"Tipo inválido.");
+      if(kind==="payment"&&!["broker","agency","manager","director"].includes(recipient)) throw new HttpError(400,"Destinatário inválido.");
+      const mime=String(body.mime||""), name=String(body.name||"").slice(0,180), data=String(body.data||"");
+      if(!["application/pdf","image/jpeg","image/png","image/webp"].includes(mime)||!name||data.length>7000000||!data) throw new HttpError(400,"Envie PDF, JPG, PNG ou WebP de até 5 MB.");
+      const exists=kind==="advance"?await db`SELECT id FROM financeiro.advances WHERE id=${id}`:await db`SELECT id FROM financeiro.invoices WHERE id=${id} AND paid`;
+      if(!exists.length) throw new HttpError(404,"Pagamento não encontrado.");
+      let bytes:Uint8Array; try{bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));}catch{throw new HttpError(400,"Arquivo inválido.");}
+      const bucket="financeiro-comprovantes";
+      const {error:bucketError}=await authAdmin.storage.getBucket(bucket);
+      if(bucketError){const {error}=await authAdmin.storage.createBucket(bucket,{public:false,fileSizeLimit:5242880,allowedMimeTypes:["application/pdf","image/jpeg","image/png","image/webp"]});if(error)throw new HttpError(500,"Não foi possível preparar o armazenamento.");}
+      const key=kind+"/"+id+"/"+(kind==="payment"?recipient+"/":"")+crypto.randomUUID();
+      const {error}=await authAdmin.storage.from(bucket).upload(key,bytes,{contentType:mime,upsert:false});
+      if(error)throw new HttpError(500,"Não foi possível enviar o comprovante.");
+      const setting="receipt:"+kind+":"+id+(kind==="payment"?":"+recipient:"");
+      await db`INSERT INTO financeiro.system_settings(setting_key,setting_value) VALUES(${setting},${db.json({key,name,mime})}) ON CONFLICT(setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value`;
+      return {ok:true};
+    }
+    case "receipts.list": {
+      const rows=await db`SELECT setting_key,setting_value FROM financeiro.system_settings WHERE setting_key LIKE 'receipt:%'`;
+      return {receipts:Object.fromEntries(rows.map(r=>[r.setting_key,r.setting_value]))};
+    }
+    case "receipts.open": {
+      const kind=String(body.kind||""), id=positiveId(body.id), recipient=String(body.recipient||"");
+      if(!["advance","payment"].includes(kind)||(kind==="payment"&&!["broker","agency","manager","director"].includes(recipient)))throw new HttpError(400,"Comprovante inválido.");
+      const setting="receipt:"+kind+":"+id+(kind==="payment"?":"+recipient:"");
+      const rows=await db`SELECT setting_value FROM financeiro.system_settings WHERE setting_key=${setting}`;
+      if(!rows.length)throw new HttpError(404,"Comprovante não encontrado.");
+      const {data,error}=await authAdmin.storage.from("financeiro-comprovantes").createSignedUrl(rows[0].setting_value.key,60);
+      if(error||!data)throw new HttpError(500,"Não foi possível abrir o comprovante.");
+      return {url:data.signedUrl};
+    }
+
     case "settings.get": {
       const rows = await db`SELECT setting_key, setting_value FROM financeiro.system_settings ORDER BY setting_key`;
       const settings: Record<string, unknown> = {};
