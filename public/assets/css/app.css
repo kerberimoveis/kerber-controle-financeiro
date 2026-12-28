@@ -1058,3 +1058,9 @@ main{ width:100%; max-width:none!important; }
 .invoice-header-meta strong {color:var(--gold,#c9a34a);white-space:nowrap}
 .invoice-header-meta span {white-space:nowrap}
 @media(max-width:640px){.invoice-header-meta{justify-content:flex-start}}
+
+/* Campo de desconto visível entre o percentual e a ação de adiantamento. */
+.payment-payout-actions .advance-custom-field {display:flex;flex-direction:column;gap:4px;min-width:100px;width:110px;margin:0;font-size:12px}
+.payment-payout-actions .advance-custom-field .custom-advance {width:100%;box-sizing:border-box}
+.payment-payout-actions {align-items:center}
+.payment-payout-actions .advance-warning {flex-basis:100%}
