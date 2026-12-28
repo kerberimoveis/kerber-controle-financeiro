@@ -1092,3 +1092,10 @@ main{ width:100%; max-width:none!important; }
 .applied-advance:hover .cancel-advance,.applied-advance:focus-within .cancel-advance {display:inline-block}
 .applied-advance:hover span,.applied-advance:focus-within span {display:none}
 @media (hover:none) {.applied-advance .cancel-advance {display:inline-block;margin-left:8px}}
+
+/* Desconto aplicado: estado bloqueado e cancelamento por hover/foco. */
+.applied-advance .defer-payout:disabled {opacity:1;cursor:default;background:#173b2b;color:#8fe3ae;border-color:#39875a}
+.applied-advance:hover .defer-payout,.applied-advance:focus-within .defer-payout {display:none}
+.applied-advance .cancel-advance {background:#4b2020;color:#ff9292;border:1px solid #b94a4a}
+.applied-advance .cancel-advance:hover {background:#682727;color:#fff}
+@media (hover:none) {.applied-advance:hover .defer-payout {display:inline-block}}
