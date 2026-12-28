@@ -953,3 +953,26 @@ main{ width:100%; max-width:none!important; }
     border-top:1px solid var(--line);
   }
 }
+
+/* Payment header: status and invoice totals share the vertical center. */
+.payment-invoice-card .payment-invoice-header {
+  grid-template-columns:minmax(0,1fr) auto auto;
+  align-items:center;
+  column-gap:20px;
+}
+.payment-invoice-card .payment-invoice-status,
+.payment-invoice-card .payment-invoice-heading-meta { align-self:center; }
+.payment-invoice-card .payment-invoice-heading-meta { justify-content:center; }
+@media (max-width:640px) {
+  .payment-invoice-card .payment-invoice-header {
+    grid-template-columns:auto minmax(0,1fr);
+    gap:12px;
+  }
+  .payment-invoice-card .payment-invoice-heading-main { grid-column:1 / -1; }
+  .payment-invoice-card .payment-invoice-heading-meta {
+    align-items:flex-end;
+    padding:0 0 0 12px;
+    border-top:0;
+    border-left:1px solid var(--line);
+  }
+}
