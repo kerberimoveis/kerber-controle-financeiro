@@ -411,7 +411,7 @@ function renderPayoutRow(payment,recipient){
  '<div class="payment-payout-recipient"><strong>'+name+'</strong><span class="payment-payout-amount">'+money(paidAt&&amount!=null?amount:gross)+'</span>'+
  (!paidAt&&balance?'<span class="advance-balance">Adiantamento pendente: '+money(balance)+'</span>':'')+
  '<span class="payment-payout-status">'+(paidAt?'PAGO':'PENDENTE')+'</span></div>'+
- '<label>Percentual (%)<input type="number" min="0" max="100" step=".0001" class="payout-rate" required value="'+Number(rate)+'" '+(paidAt?'disabled':'')+' oninput="updatePayoutAmount(this)" onchange="if(this.closest('.payment-payout-row').querySelector('.advance-warning:not([hidden])'))savePayoutDraft(this)"></label>'+
+ '<label>Percentual (%)<input type="number" min="0" max="100" step=".0001" class="payout-rate" required value="'+Number(rate)+'" '+(paidAt?'disabled':'')+' oninput="updatePayoutAmount(this)" onchange="savePayoutDraft(this)"></label>'+
  (paidAt?'<span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>':
  '<div class="payment-payout-actions">'+
  (outstanding.length?'<label class="advance-custom-field">Desconto (R$)<input class="custom-advance" type="number" min="0" step="0.01" max="'+deduction+'" value="'+deduction.toFixed(2)+'" oninput="this.dataset.edited=1;updateAdvancePayoutAction(this)" onchange="savePayoutDraft(this)"></label>'+
