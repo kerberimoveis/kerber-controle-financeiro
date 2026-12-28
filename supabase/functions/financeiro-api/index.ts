@@ -527,20 +527,57 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
       return { payments };
     }
 
-    case "payments.saveDraft": {
-      const id = positiveId(body.invoiceId);
-      const recipient = String(body.recipient || "");
-      if (!["broker","agency","manager","director"].includes(recipient)) throw new HttpError(400,"Destinatário inválido.");
-      const rate = numeric(body.rate,"Percentual de repasse",0,100);
-      const deductionAmount = numeric(body.deductionAmount,"Desconto",0,1000000000);
-      const key = "payout_draft:"+id+":"+recipient;
-      await db.begin(async tx => {
-        const rows = await tx`SELECT paid, broker_paid_at, agency_paid_at, manager_paid_at, director_paid_at FROM financeiro.invoices WHERE id=${id} FOR UPDATE`;
-        if (!rows.length || !rows[0].paid || rows[0][recipient+"_paid_at"]) throw new HttpError(409,"Repasse indisponível para edição.");
-        const value = {rate,deductionAmount};
-        await tx`INSERT INTO financeiro.system_settings (setting_key,setting_value,description,updated_by,updated_at)
-          VALUES (${key},${JSON.stringify(value)}::jsonb,'Rascunho de repasse',${admin.id},NOW())
-          ON CONFLICT (setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value,updated_by=EXCLUDED.updated_by,updated_at=NOW()`;
+    case "payments.applyAdvance": {
+      const id=positiveId(body.invoiceId), recipient=String(body.recipient||"");
+      if(!["broker","agency","manager","director"].includes(recipient)) throw new HttpError(400,"Destinatário inválido.");
+      const rate=numeric(body.rate,"Percentual",0,100), requested=numeric(body.deductionAmount,"Desconto",0,1000000000);
+      if(Math.abs(requested*100-Math.round(requested*100))>0.000001) throw new HttpError(400,"Informe o desconto em centavos.");
+      const key="payout_draft:"+id+":"+recipient;
+      await db.begin(async tx=>{
+        const rows=await tx`SELECT i.*,s.broker_id,s.agency_broker_id,s.brokerage_id FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id WHERE i.id=${id} FOR UPDATE OF i`;
+        const i=rows[0];
+        if(!i||!i.paid||i[recipient+"_paid_at"]) throw new HttpError(409,"Repasse indisponível.");
+        const existing=await tx`SELECT setting_key FROM financeiro.system_settings WHERE setting_key=${key}`;
+        if(existing.length) throw new HttpError(409,"Desconto já aplicado. Cancele antes de alterar.");
+        const people=recipient==="broker"?await tx`SELECT id FROM financeiro.payout_people WHERE role='broker' AND broker_id=${i.broker_id}`
+          :recipient==="agency"?await tx`SELECT id FROM financeiro.payout_people WHERE role='broker' AND broker_id=${i.agency_broker_id}`
+          :recipient==="manager"?await tx`SELECT id FROM financeiro.payout_people WHERE role='manager' AND brokerage_id=${i.brokerage_id}`
+          :await tx`SELECT id FROM financeiro.payout_people WHERE role='director' AND brokerage_id IS NULL`;
+        if(!people.length) throw new HttpError(409,"Responsável não cadastrado.");
+        await tx`SELECT id FROM financeiro.payout_people WHERE id=${people[0].id} FOR UPDATE`;
+        const advances=await tx`SELECT a.id,a.total-coalesce((SELECT sum(d.amount) FROM financeiro.advance_deductions d WHERE d.advance_id=a.id),0) AS balance FROM financeiro.advances a WHERE a.person_id=${people[0].id} ORDER BY a.id FOR UPDATE OF a`;
+        const net=Math.round(Number(i.gross_amount)*(1-Number(i.tax_rate)/100)*100)/100;
+        const gross=calculatePayoutAmount(net,rate);
+        const available=advances.reduce((sum,a)=>sum+Math.max(0,Number(a.balance)),0);
+        if(requested<=0||requested>Math.min(gross,available)+0.000001) throw new HttpError(400,"Desconto superior ao saldo disponível ou inválido.");
+        let left=Math.round(requested*100); const deductions=[];
+        for(const a of advances){
+          const cents=Math.min(left,Math.max(0,Math.round(Number(a.balance)*100)));
+          if(!cents)continue;
+          await tx`INSERT INTO financeiro.advance_deductions(advance_id,invoice_id,amount) VALUES(${a.id},${id},${cents/100})`;
+          deductions.push({advanceId:Number(a.id),amount:cents/100});left-=cents;
+        }
+        const value={rate,deductionAmount:requested,deductions,applied:true};
+        await tx`INSERT INTO financeiro.system_settings (setting_key,setting_value,description,updated_by,updated_at) VALUES (${key},${JSON.stringify(value)}::jsonb,'Desconto de repasse aplicado',${admin.id},NOW()) ON CONFLICT (setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value,updated_by=EXCLUDED.updated_by,updated_at=NOW()`;
+        await audit(tx,admin.id,"apply_advance","invoice_payout",id,{recipient,rate,requested,deductions});
+      });
+      return {ok:true};
+    }
+    case "payments.cancelAdvance": {
+      const id=positiveId(body.invoiceId), recipient=String(body.recipient||"");
+      if(!["broker","agency","manager","director"].includes(recipient)) throw new HttpError(400,"Destinatário inválido.");
+      const key="payout_draft:"+id+":"+recipient;
+      await db.begin(async tx=>{
+        const rows=await tx`SELECT * FROM financeiro.invoices WHERE id=${id} FOR UPDATE`;
+        if(!rows.length||rows[0][recipient+"_paid_at"]) throw new HttpError(409,"Repasse já pago ou indisponível.");
+        const drafts=await tx`SELECT setting_value FROM financeiro.system_settings WHERE setting_key=${key}`;
+        const draft=drafts[0]?.setting_value;
+        if(!draft?.applied) throw new HttpError(409,"Desconto não encontrado.");
+        for(const d of draft.deductions||[]){
+          await tx`DELETE FROM financeiro.advance_deductions WHERE invoice_id=${id} AND advance_id=${Number(d.advanceId)} AND amount=${Number(d.amount)}`;
+        }
+        await tx`DELETE FROM financeiro.system_settings WHERE setting_key=${key}`;
+        await audit(tx,admin.id,"cancel_advance","invoice_payout",id,{recipient,deductions:draft.deductions});
       });
       return {ok:true};
     }
@@ -576,11 +613,14 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
           : await tx`SELECT id FROM financeiro.payout_people WHERE role='director' AND brokerage_id IS NULL`;
         if(!person.length) throw new HttpError(409,"Responsável não cadastrado.");
         await tx`SELECT id FROM financeiro.payout_people WHERE id=${person[0].id} FOR UPDATE`;
+        const draftRows=await tx`SELECT setting_value FROM financeiro.system_settings WHERE setting_key=${"payout_draft:"+id+":"+recipient}`;
+        const applied=draftRows[0]?.setting_value;
+        if(applied?.applied && Number(applied.rate)!==rate) throw new HttpError(409,"Cancele o desconto antes de alterar o percentual.");
         const deferred=new Set(Array.isArray(body.deferAdvanceIds)?body.deferAdvanceIds.map(Number):[]);
         const outstanding=await tx`SELECT a.id,a.total-coalesce((SELECT sum(d.amount) FROM financeiro.advance_deductions d WHERE d.advance_id=a.id),0) AS balance FROM financeiro.advances a WHERE a.person_id=${person[0].id} ORDER BY a.id FOR UPDATE OF a`;
         const available=outstanding.filter(a=>!deferred.has(Number(a.id))).reduce((sum,a)=>sum+Math.max(0,Number(a.balance)),0);
         const limit=Math.round(Math.min(amount,available)*100)/100;
-        const requested=body.deductionAmount==null?limit:numeric(body.deductionAmount,"Valor do desconto",0,limit);
+        const requested=applied?.applied?0:(body.deductionAmount==null?0:numeric(body.deductionAmount,"Valor do desconto",0,limit));
         if(Math.abs(requested*100-Math.round(requested*100))>0.000001) throw new HttpError(400,"Informe o desconto em centavos.");
         let remaining=amount, toDeduct=Math.round(requested*100)/100; const deductions=[];
         for(const a of outstanding){
@@ -590,6 +630,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
           await tx`INSERT INTO financeiro.advance_deductions(advance_id,invoice_id,amount) VALUES(${a.id},${id},${value})`;
           remaining=Math.round((remaining-value)*100)/100;toDeduct=Math.round((toDeduct-value)*100)/100;deductions.push({advanceId:a.id,amount:value});
         }
+        if(applied?.applied){remaining=Math.round((amount-Number(applied.deductionAmount))*100)/100; deductions.push(...(applied.deductions||[]));}
         const payable=remaining;
         let updated;
         if (recipient === "broker") {
