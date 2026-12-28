@@ -1039,3 +1039,7 @@ main{ width:100%; max-width:none!important; }
 .payment-payout-actions .defer-payout {background:#292319;color:#f0cf83;border:1px solid #80652e}
 .payment-payout-actions .defer-payout:hover {background:#3a301c;border-color:#c9a34a}
 .payment-payout-actions .defer-advance[hidden] {display:none!important}
+
+/* Aguardando repasse: mesma cor amarela do status pendente. */
+.payment-summary-awaiting {border-left-color:#f0cb72;background:linear-gradient(110deg,rgba(240,203,114,.11),transparent 65%)}
+.payment-summary-awaiting small {color:#f0cb72}
