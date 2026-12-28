@@ -423,7 +423,7 @@ function renderPayoutRow(payment,recipient){
  const gross=Math.round(Number(payment.net_amount)*Number(rate))/100;
  const deduction=draft?.applied?Number(draft.deductionAmount):Math.min(balance,gross);
  const name=((recipient.key==='manager'&&payment.manager_name)?esc(payment.manager_name):(recipient.key==='director'&&payment.director_name)?esc(payment.director_name):recipient.label)+((recipient.key==='broker'&&payment.broker_name)?' · '+esc(payment.broker_name):(recipient.key==='agency'&&payment.agency_broker_name?' · '+esc(payment.agency_broker_name):''));
- return '<div class="payment-payout-row payment-recipient-'+esc(recipient.key)+(paidAt?' is-paid':' is-pending')+'" data-net="'+Number(payment.net_amount)+'">'+
+ return '<div class="payment-payout-row payment-recipient-'+esc(recipient.key)+(paidAt?' is-paid':' is-pending')+'" data-net="'+Number(payment.net_amount)+'" data-advance-balance="'+balance+'">'+
  '<div class="payment-payout-recipient"><strong>'+name+'</strong><span class="payment-payout-amount">'+money(paidAt&&amount!=null?amount:gross)+'</span>'+
  (!paidAt&&balance&&!draft?.applied?'<span class="advance-balance">Adiantamento pendente: '+money(balance)+'</span>':'')+
  '<span class="payment-payout-status">'+(paidAt?'PAGO':'PENDENTE')+'</span></div>'+
@@ -431,7 +431,7 @@ function renderPayoutRow(payment,recipient){
  (paidAt?'<span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>':
  '<div class="payment-payout-actions">'+
  (draft?.applied?'<div class="applied-advance" tabindex="0"><span>Descontado: '+money(deduction)+'</span><button type="button" class="cancel-advance" onclick="cancelAppliedAdvance(this)">Cancelar</button></div><div class="advance-warning"><span class="payout-payable">Pagar: '+money(gross-deduction)+'</span><span class="advance-remaining">Adiantamento restante: '+money(balance)+'</span></div>':
- outstanding.length?'<label class="advance-custom-field">Desconto (R$)<input class="custom-advance" type="number" min="0" step="0.01" max="'+deduction+'" value="'+deduction.toFixed(2)+'" oninput="this.dataset.edited=1;updateAdvancePayoutAction(this)"></label>'+
+ outstanding.length?'<label class="advance-custom-field">Desconto (R$)<input class="custom-advance" type="number" min="0" step="0.01" max="'+Math.min(balance,gross)+'" value="'+deduction.toFixed(2)+'" oninput="this.dataset.edited=1;updateAdvancePayoutAction(this)"></label>'+
  '<div class="advance-warning" hidden><span class="payout-payable"></span><span class="advance-remaining"></span></div>'+
  '<button type="button" class="defer-payout" onclick="deferAdvancePayout(this)">Descontar adiantamento</button>':'')+
  '<button type="button" class="confirm-payout" data-invoice="'+Number(payment.invoice_id)+'" data-recipient="'+esc(recipient.key)+'" onclick="markPaymentPayout(Number(this.dataset.invoice),this.dataset.recipient,this)">Pagar</button></div>')+'</div>';
@@ -483,22 +483,22 @@ async function loadPayments(force=true){
 const payoutPending=new Set();
 function updateAdvancePayoutAction(input){
  const row=input.closest('.payment-payout-row');
- const button=row.querySelector('.confirm-payout');
  const field=row.querySelector('.custom-advance');
- const active=Array.from(row.querySelectorAll('.defer-advance')).filter(x=>!x.checked);
- const available=active.reduce((sum,x)=>sum+Number(x.dataset.balance),0);
- const rate=Number(row.querySelector('.payout-rate').value);
- const limit=Math.max(0,Math.min(available,Math.round(Number(row.dataset.net)*rate)/100));
+ const rateInput=row.querySelector('.payout-rate');
+ const rate=Number(rateInput.value);
+ const personBalance=Number(row.dataset.advanceBalance||0);
+ const gross=Math.max(0,Math.round(Number(row.dataset.net)*rate)/100);
+ const limit=Math.max(0,Math.min(personBalance,gross));
  if(field){
   field.max=String(limit);
-  field.disabled=active.length===0;
-  if(!field.dataset.edited||Number(field.value)>limit)field.value=limit.toFixed(2);
+  // Nunca reescrever o valor durante a digitação do desconto.
+  if(input===rateInput&&!field.dataset.edited)field.value=limit.toFixed(2);
  }
- button.textContent='Pagar';
+ const amount=Number(field?.value||0);
  const preview=row.querySelector('.payout-payable');
- if(preview)preview.textContent='Pagar: '+money(Math.max(0,Math.round(Number(row.dataset.net)*rate)/100-(active.length?Number(field?.value||0):0)));
+ if(preview)preview.textContent='Pagar: '+money(Math.max(0,gross-amount));
  const remaining=row.querySelector('.advance-remaining');
- if(remaining)remaining.textContent='Adiantamento restante: '+money(Math.max(0,available-Number(field?.value||0)));
+ if(remaining)remaining.textContent='Adiantamento restante: '+money(Math.max(0,personBalance-amount));
 }
 async function savePayoutDraft(){ /* Desconto aplicado somente pelo botão. */ }
 async function deferAdvancePayout(button){
