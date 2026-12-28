@@ -1064,3 +1064,8 @@ main{ width:100%; max-width:none!important; }
 .payment-payout-actions .advance-custom-field .custom-advance {width:100%;box-sizing:border-box}
 .payment-payout-actions {align-items:center}
 .payment-payout-actions .advance-warning {flex-basis:100%}
+
+/* Detalhes de notas: mesma apresentação de Pagamentos, em linha. */
+.invoice-note .invoice-details-meta {display:flex;flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:12px 20px;margin:14px 0;padding:12px 0;border-top:1px solid #342f24;border-bottom:1px solid #342f24;color:var(--muted);font-size:13px;font-weight:400}
+.invoice-note .invoice-details-meta span {color:var(--muted);font-size:13px;font-weight:400;white-space:nowrap}
+.invoice-note .invoice-details-meta strong {color:var(--green);font-size:13px;font-weight:700;white-space:nowrap}
