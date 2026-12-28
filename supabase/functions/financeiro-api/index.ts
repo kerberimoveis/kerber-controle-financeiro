@@ -427,7 +427,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
             s.client_name,s.broker_id,s.agency_broker_id,s.brokerage_id
           FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id
           WHERE i.invoice_number IS NOT NULL AND ((NOT i.paid AND i.status IN ('aguardando_pagamento','nota_emitida'))
-            OR (i.paid AND i.status='aguardando_repasse')) ORDER BY i.id DESC`,
+            OR (i.paid AND (i.broker_paid_at IS NULL AND s.broker_id IS NOT NULL OR i.agency_paid_at IS NULL AND s.agency_broker_id IS NOT NULL OR i.manager_paid_at IS NULL OR i.director_paid_at IS NULL))) ORDER BY i.id DESC`,
         db`SELECT setting_key,setting_value FROM financeiro.system_settings WHERE setting_key IN ('broker_payout_rate','manager_payout_rate','director_payout_rate')`
       ]);
       const rates: Record<string, number> = {...DEFAULT_PAYOUT_RATES};
@@ -455,7 +455,7 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         const p=await tx`SELECT * FROM financeiro.payout_people WHERE id=${personId} FOR UPDATE`;
         if(!p.length) throw new HttpError(404,"Beneficiário não encontrado.");
         if(invoiceId){
-          const inv=await tx`SELECT i.id,i.gross_amount,i.tax_rate,i.paid,i.broker_paid_at,i.agency_paid_at,i.manager_paid_at,i.director_paid_at,i.broker_payout_rate,i.agency_payout_rate,i.manager_payout_rate,i.director_payout_rate,s.broker_id,s.agency_broker_id,s.brokerage_id FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id WHERE i.id=${invoiceId} AND i.invoice_number IS NOT NULL AND ((NOT i.paid AND i.status IN ('aguardando_pagamento','nota_emitida')) OR (i.paid AND i.status='aguardando_repasse')) FOR UPDATE OF i`;
+          const inv=await tx`SELECT i.id,i.gross_amount,i.tax_rate,i.paid,i.broker_paid_at,i.agency_paid_at,i.manager_paid_at,i.director_paid_at,i.broker_payout_rate,i.agency_payout_rate,i.manager_payout_rate,i.director_payout_rate,s.broker_id,s.agency_broker_id,s.brokerage_id FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id WHERE i.id=${invoiceId} AND i.invoice_number IS NOT NULL AND ((NOT i.paid AND i.status IN ('aguardando_pagamento','nota_emitida')) OR (i.paid AND (i.broker_paid_at IS NULL AND s.broker_id IS NOT NULL OR i.agency_paid_at IS NULL AND s.agency_broker_id IS NOT NULL OR i.manager_paid_at IS NULL OR i.director_paid_at IS NULL))) FOR UPDATE OF i`;
           if(!inv.length) throw new HttpError(409,"A nota não está disponível para adiantamento.");
           const current=inv[0];
           const isBroker=p[0].role==="broker"&&(Number(p[0].broker_id)===Number(current.broker_id)||Number(p[0].broker_id)===Number(current.agency_broker_id));
