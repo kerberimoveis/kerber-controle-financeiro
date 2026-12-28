@@ -430,7 +430,7 @@ function renderPayoutRow(payment,recipient){
  '<label>Percentual (%)<input type="number" min="0" max="100" step=".0001" class="payout-rate" required value="'+Number(rate)+'" '+(paidAt||draft?.applied?'disabled':'')+' oninput="updatePayoutAmount(this)" onchange="savePayoutDraft(this)"></label>'+
  (paidAt?'<span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>':
  '<div class="payment-payout-actions">'+
- (draft?.applied?'<div class="applied-advance" tabindex="0"><span>Descontado: '+money(deduction)+'</span><button type="button" class="cancel-advance" onclick="cancelAppliedAdvance(this)">Cancelar</button></div><div class="advance-warning"><span class="payout-payable">Pagar: '+money(gross-deduction)+'</span><span class="advance-remaining">Adiantamento restante: '+money(balance)+'</span></div>':
+ (draft?.applied?'<div class="applied-advance"><button type="button" class="defer-payout" disabled>DESCONTADO</button><button type="button" class="cancel-advance" onclick="cancelAppliedAdvance(this)">Cancelar</button></div><div class="advance-warning"><span class="payout-payable">Pagar: '+money(gross-deduction)+'</span><span class="advance-remaining">Adiantamento restante: '+money(balance)+'</span></div>':
  outstanding.length?'<label class="advance-custom-field">Desconto (R$)<input class="custom-advance" type="text" inputmode="numeric" data-max="'+Math.min(balance,gross)+'" value="'+money(deduction)+'" oninput="formatAdvanceDiscount(this)"></label>'+
  '<div class="advance-warning" hidden><span class="payout-payable"></span><span class="advance-remaining"></span></div>'+
  '<button type="button" class="defer-payout" onclick="deferAdvancePayout(this)">Descontar adiantamento</button>':'')+
