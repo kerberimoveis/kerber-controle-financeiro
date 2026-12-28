@@ -422,9 +422,12 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
           LEFT JOIN financeiro.brokerages b ON b.id=COALESCE(p.brokerage_id,pb.brokerage_id)
           LEFT JOIN financeiro.invoices i ON i.id=a.invoice_id
           LEFT JOIN financeiro.sales s ON s.id=i.sale_id ORDER BY a.created_at DESC,a.id DESC`,
-        db`SELECT i.id,i.invoice_number,i.gross_amount,i.tax_rate,s.client_name,s.broker_id,s.agency_broker_id,s.brokerage_id
+        db`SELECT i.id,i.invoice_number,i.gross_amount,i.tax_rate,i.paid,i.broker_paid_at,i.agency_paid_at,i.manager_paid_at,i.director_paid_at,
+            i.broker_payout_rate,i.agency_payout_rate,i.manager_payout_rate,i.director_payout_rate,
+            s.client_name,s.broker_id,s.agency_broker_id,s.brokerage_id
           FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id
-          WHERE i.invoice_number IS NOT NULL AND NOT i.paid AND i.status IN ('aguardando_pagamento','nota_emitida') ORDER BY i.id DESC`,
+          WHERE i.invoice_number IS NOT NULL AND ((NOT i.paid AND i.status IN ('aguardando_pagamento','nota_emitida'))
+            OR (i.paid AND i.status='aguardando_repasse')) ORDER BY i.id DESC`,
         db`SELECT setting_key,setting_value FROM financeiro.system_settings WHERE setting_key IN ('broker_payout_rate','manager_payout_rate','director_payout_rate')`
       ]);
       const rates: Record<string, number> = {...DEFAULT_PAYOUT_RATES};
@@ -452,18 +455,21 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         const p=await tx`SELECT * FROM financeiro.payout_people WHERE id=${personId} FOR UPDATE`;
         if(!p.length) throw new HttpError(404,"Beneficiário não encontrado.");
         if(invoiceId){
-          const inv=await tx`SELECT i.id,i.gross_amount,i.tax_rate,s.broker_id,s.agency_broker_id,s.brokerage_id FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id WHERE i.id=${invoiceId} AND NOT i.paid AND i.invoice_number IS NOT NULL AND i.status IN ('aguardando_pagamento','nota_emitida') FOR UPDATE OF i`;
+          const inv=await tx`SELECT i.id,i.gross_amount,i.tax_rate,i.paid,i.broker_paid_at,i.agency_paid_at,i.manager_paid_at,i.director_paid_at,i.broker_payout_rate,i.agency_payout_rate,i.manager_payout_rate,i.director_payout_rate,s.broker_id,s.agency_broker_id,s.brokerage_id FROM financeiro.invoices i JOIN financeiro.sales s ON s.id=i.sale_id WHERE i.id=${invoiceId} AND i.invoice_number IS NOT NULL AND ((NOT i.paid AND i.status IN ('aguardando_pagamento','nota_emitida')) OR (i.paid AND i.status='aguardando_repasse')) FOR UPDATE OF i`;
           if(!inv.length) throw new HttpError(409,"A nota não está disponível para adiantamento.");
           const current=inv[0];
           const isBroker=p[0].role==="broker"&&(Number(p[0].broker_id)===Number(current.broker_id)||Number(p[0].broker_id)===Number(current.agency_broker_id));
           const isManager=p[0].role==="manager"&&Number(p[0].brokerage_id)===Number(current.brokerage_id);
           const isDirector=p[0].role==="director";
           if(!isBroker&&!isManager&&!isDirector) throw new HttpError(400,"Beneficiário incompatível com a nota.");
+          const recipient = isDirector ? "director" : isManager ? "manager" : Number(p[0].broker_id)===Number(current.agency_broker_id)&&current.agency_broker_id!=null ? "agency" : "broker";
+          if(current[recipient+"_paid_at"]) throw new HttpError(409,"O repasse deste beneficiário já foi realizado.");
           if(current.gross_amount==null||current.tax_rate==null) throw new HttpError(409,"A nota está sem valor ou imposto válidos.");
           const settingRows=await tx`SELECT setting_key,setting_value FROM financeiro.system_settings WHERE setting_key IN ('broker_payout_rate','manager_payout_rate','director_payout_rate')`;
           const rates:Record<string,number>={...DEFAULT_PAYOUT_RATES};
           for(const row of settingRows){const key=String(row.setting_key).replace("_payout_rate","");if(key in rates)rates[key]=numeric(row.setting_value,"Percentual de repasse",0,100);}
-          const rate=p[0].role==="manager"?rates.manager:p[0].role==="director"?rates.director:(Number(p[0].broker_id)===Number(current.agency_broker_id)&&current.agency_broker_id!=null?agencyPayoutRates().agency:(current.agency_broker_id?agencyPayoutRates().broker:rates.broker));
+          const defaultRate=p[0].role==="manager"?rates.manager:p[0].role==="director"?rates.director:(Number(p[0].broker_id)===Number(current.agency_broker_id)&&current.agency_broker_id!=null?agencyPayoutRates().agency:(current.agency_broker_id?agencyPayoutRates().broker:rates.broker));
+          const rate=current[recipient+"_payout_rate"]==null?defaultRate:Number(current[recipient+"_payout_rate"]);
           const net=Math.round((Number(current.gross_amount)*(1-Number(current.tax_rate)/100)+Number.EPSILON)*100)/100;
           const share=calculatePayoutAmount(net,rate);
           // Serializa adiantamentos por nota (a nota já está bloqueada com FOR UPDATE)
