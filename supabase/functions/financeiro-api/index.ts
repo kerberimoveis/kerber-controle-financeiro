@@ -557,13 +557,17 @@ async function handle(action: string, body: Record<string, any>, admin: any) {
         await tx`SELECT id FROM financeiro.payout_people WHERE id=${person[0].id} FOR UPDATE`;
         const deferred=new Set(Array.isArray(body.deferAdvanceIds)?body.deferAdvanceIds.map(Number):[]);
         const outstanding=await tx`SELECT a.id,a.total-coalesce((SELECT sum(d.amount) FROM financeiro.advance_deductions d WHERE d.advance_id=a.id),0) AS balance FROM financeiro.advances a WHERE a.person_id=${person[0].id} ORDER BY a.id FOR UPDATE OF a`;
-        let remaining=amount; const deductions=[];
+        const available=outstanding.filter(a=>!deferred.has(Number(a.id))).reduce((sum,a)=>sum+Math.max(0,Number(a.balance)),0);
+        const limit=Math.round(Math.min(amount,available)*100)/100;
+        const requested=body.deductionAmount==null?limit:numeric(body.deductionAmount,"Valor do desconto",0,limit);
+        if(Math.abs(requested*100-Math.round(requested*100))>0.000001) throw new HttpError(400,"Informe o desconto em centavos.");
+        let remaining=amount, toDeduct=Math.round(requested*100)/100; const deductions=[];
         for(const a of outstanding){
-          if(deferred.has(Number(a.id))||remaining<=0) continue;
-          const value=Math.round(Math.min(Number(a.balance),remaining)*100)/100;
+          if(deferred.has(Number(a.id))||toDeduct<=0) continue;
+          const value=Math.round(Math.min(Number(a.balance),toDeduct)*100)/100;
           if(value<=0)continue;
           await tx`INSERT INTO financeiro.advance_deductions(advance_id,invoice_id,amount) VALUES(${a.id},${id},${value})`;
-          remaining=Math.round((remaining-value)*100)/100;deductions.push({advanceId:a.id,amount:value});
+          remaining=Math.round((remaining-value)*100)/100;toDeduct=Math.round((toDeduct-value)*100)/100;deductions.push({advanceId:a.id,amount:value});
         }
         const payable=remaining;
         let updated;
