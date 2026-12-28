@@ -984,6 +984,8 @@ function renderAdvanceOverview(){
 }
 function advanceInvoiceShare(person,invoice){
  if(!person||!invoice)return 0;
+ const recipient=person.role==='director'?'director':person.role==='manager'?'manager':invoice.agency_broker_id!=null&&Number(person.broker_id)===Number(invoice.agency_broker_id)?'agency':'broker';
+ if(invoice[recipient+'_paid_at'])return 0;
  const net=Math.round((Number(invoice.gross_amount)*(1-Number(invoice.tax_rate)/100)+Number.EPSILON)*100)/100;
  const rates=advanceData.rates||{broker:45,manager:5,director:2.5};
  let rate=0;
@@ -992,13 +994,14 @@ function advanceInvoiceShare(person,invoice){
  else if(person.role==='broker'&&Number(person.broker_id)===Number(invoice.agency_broker_id)&&invoice.agency_broker_id!=null)rate=16.6667;
  else if(person.role==='broker'&&invoice.agency_broker_id!=null)rate=33.3333;
  else if(person.role==='broker')rate=Number(rates.broker);
+ if(invoice[recipient+'_payout_rate']!=null)rate=Number(invoice[recipient+'_payout_rate']);
  return Math.round((net*rate/100+Number.EPSILON)*100)/100;
 }
 function refreshAdvanceInvoices(){
  const p=advanceData.people.find(x=>Number(x.id)===Number($('#advancePerson').value));
  const sel=$('#advanceInvoice'),old=sel.value;
- const rows=advanceData.invoices.filter(i=>p&&(p.role==='director'||(p.role==='manager'&&Number(p.brokerage_id)===Number(i.brokerage_id))||(p.role==='broker'&&(Number(p.broker_id)===Number(i.broker_id)||Number(p.broker_id)===Number(i.agency_broker_id)))));
- sel.innerHTML='<option value="">Selecione a nota</option>'+rows.map(i=>'<option value="'+Number(i.id)+'">Nota Nº '+esc(i.invoice_number)+' · '+esc(i.client_name)+' · Sua participação: '+money(advanceInvoiceShare(p,i))+'</option>').join('');
+ const rows=advanceData.invoices.filter(i=>p&&advanceInvoiceShare(p,i)>0&&(p.role==='director'||(p.role==='manager'&&Number(p.brokerage_id)===Number(i.brokerage_id))||(p.role==='broker'&&(Number(p.broker_id)===Number(i.broker_id)||Number(p.broker_id)===Number(i.agency_broker_id)))));
+ sel.innerHTML='<option value="">Selecione a nota</option>'+rows.map(i=>'<option value="'+Number(i.id)+'">Nota Nº '+esc(i.invoice_number)+' · '+esc(i.client_name)+(i.paid?' · Aguardando repasse':' · Aguardando pagamento')+' · Sua participação: '+money(advanceInvoiceShare(p,i))+'</option>').join('');
  sel.value=old;
  const linked=$('#advanceType').value==='invoice';$('#advanceInvoiceField').classList.toggle('hidden',!linked);sel.required=linked;sel.disabled=!linked;
  updateAdvanceShare();
