@@ -1086,3 +1086,9 @@ main{ width:100%; max-width:none!important; }
  .payment-payout-row .payment-payout-actions {grid-column:3}
  .payment-payout-row .payment-payout-done {grid-column:3}
 }
+
+.applied-advance {position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:140px;color:var(--green);white-space:nowrap}
+.applied-advance .cancel-advance {display:none}
+.applied-advance:hover .cancel-advance,.applied-advance:focus-within .cancel-advance {display:inline-block}
+.applied-advance:hover span,.applied-advance:focus-within span {display:none}
+@media (hover:none) {.applied-advance .cancel-advance {display:inline-block;margin-left:8px}}
