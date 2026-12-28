@@ -82,7 +82,7 @@ async function api(action,payload={}){
  if(read&&financeReadCache.has(key))return financeReadCache.get(key);
  if(!read){
   const result=await requestFinanceiro(action,payload);
-  if(action!=='session')financeReadCache.clear();
+  if(action!=='session'){financeReadCache.clear();notifyFinanceChange();}
   return result;
  }
  const pending=requestFinanceiro(action,payload);
@@ -1124,3 +1124,40 @@ $('#advanceForm').addEventListener('submit',async e=>{
   form.reset();updateAdvanceTotal();await loadAdvances();msg.textContent='Adiantamento salvo com sucesso.';paymentCache=null;
  }catch(err){msg.textContent=err.message}finally{b.disabled=false}
 });
+
+/* Sincronização entre abas: somente gravações concluídas geram atualização. */
+const financeSyncKey='kerber-financeiro-change-v1';
+let financeSyncPending=false;
+let financeSyncDirty=false;
+function notifyFinanceChange(){
+ try{localStorage.setItem(financeSyncKey,Date.now()+':'+Math.random().toString(36).slice(2));}catch(_){}
+}
+function applyFinanceSync(){
+ if(!financeSyncPending||financeSyncDirty||document.visibilityState!=='visible')return;
+ financeSyncPending=false;
+ location.reload();
+}
+window.addEventListener('storage',e=>{
+ if(e.key!==financeSyncKey||!e.newValue)return;
+ financeSyncPending=true;
+ applyFinanceSync();
+});
+// Não descartar preenchimentos ainda não salvos em outra aba.
+document.addEventListener('input',e=>{
+ if(e.target.matches('input,select,textarea'))financeSyncDirty=true;
+});
+document.addEventListener('change',e=>{
+ if(e.target.matches('input,select,textarea'))financeSyncDirty=true;
+});
+document.addEventListener('submit',e=>{
+ const form=e.target;
+ setTimeout(()=>{
+  if(!form.isConnected||form.matches(':invalid'))return;
+  // A conclusão das gravações é tratada pela API; não recarregar durante edição.
+ },0);
+});
+document.addEventListener('reset',()=>{
+ setTimeout(()=>{financeSyncDirty=false;applyFinanceSync()},0);
+});
+document.addEventListener('visibilitychange',applyFinanceSync);
+window.addEventListener('focus',applyFinanceSync);
