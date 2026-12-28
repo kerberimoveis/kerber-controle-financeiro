@@ -453,12 +453,12 @@ async function loadPayments(force=true){
  }catch(error){list.textContent=error.message}
 }
 const payoutPending=new Set();
-async function updateAdvancePayoutAction(input){
+function updateAdvancePayoutAction(input){
  const row=input.closest('.payment-payout-row');
  const button=row.querySelector('.confirm-payout');
  button.textContent=Array.from(row.querySelectorAll('.defer-advance')).some(x=>!x.checked)?'Descontar adiantamento':'Confirmar pagamento';
 }
-function markPaymentPayout(invoiceId,recipient,button){
+async function markPaymentPayout(invoiceId,recipient,button){
  if(payoutPending.has(invoiceId+':'+recipient))return;
  const input=button.closest('.payment-payout-row').querySelector('input');
  input.setCustomValidity('');
