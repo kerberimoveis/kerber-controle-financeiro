@@ -1043,3 +1043,9 @@ main{ width:100%; max-width:none!important; }
 /* Aguardando repasse: mesma cor amarela do status pendente. */
 .payment-summary-awaiting {border-left-color:#f0cb72;background:linear-gradient(110deg,rgba(240,203,114,.11),transparent 65%)}
 .payment-summary-awaiting small {color:#f0cb72}
+
+/* Dados do beneficiário alinhados à esquerda. */
+.payment-payout-row .payment-payout-recipient {justify-content:flex-start;text-align:left;align-items:center}
+.payment-payout-actions .advance-warning[hidden],
+.payment-payout-actions .defer-payout[hidden] {display:none!important}
+.payment-payout-actions .advance-remaining {font-size:12px;color:#e3bd69}
