@@ -415,9 +415,9 @@ function renderPayoutRow(payment,recipient){
  (paidAt?'<span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>':
  '<div class="payment-payout-actions">'+
  (outstanding.length?'<label class="advance-custom-field">Desconto (R$)<input class="custom-advance" type="number" min="0" step="0.01" max="'+deduction+'" value="'+deduction.toFixed(2)+'" oninput="this.dataset.edited=1;updateAdvancePayoutAction(this)" onchange="savePayoutDraft(this)"></label>'+
- '<div class="advance-warning" hidden>'+outstanding.map(a=>'<input type="checkbox" hidden class="defer-advance" data-balance="'+Number(a.balance)+'" value="'+Number(a.id)+'">').join('')+
+ '<div class="advance-warning" '+(draft?'':'hidden')+'>'+outstanding.map(a=>'<input type="checkbox" hidden class="defer-advance" data-balance="'+Number(a.balance)+'" value="'+Number(a.id)+'">').join('')+
  '<span class="payout-payable"></span><span class="advance-remaining"></span></div>'+
- '<button type="button" class="defer-payout" onclick="deferAdvancePayout(this)">Descontar adiantamento</button>':'')+
+ '<button type="button" class="defer-payout" '+(draft?'hidden':'')+' onclick="deferAdvancePayout(this)">Descontar adiantamento</button>':'')+
  '<button type="button" class="confirm-payout" data-invoice="'+Number(payment.invoice_id)+'" data-recipient="'+esc(recipient.key)+'" onclick="markPaymentPayout(Number(this.dataset.invoice),this.dataset.recipient,this)">Pagar</button></div>')+'</div>';
 }
 let paymentCache=null;
