@@ -1010,3 +1010,17 @@ main{ width:100%; max-width:none!important; }
   .payment-payout-actions { gap:8px; }
   .payment-payout-actions .advance-warning { max-width:100%; }
 }
+
+/* Keep the percentage immediately to the left of the advance and payment actions. */
+.payment-payout-row { grid-template-columns:minmax(110px,1fr) minmax(85px,110px) minmax(0,auto); align-items:center; }
+.payment-payout-row > label { grid-column:2; }
+.payment-payout-row .payment-payout-actions { grid-column:3; gap:10px; }
+.payment-payout-actions .advance-warning { padding:6px 8px; max-width:260px; }
+.payment-payout-actions .custom-advance { width:100%; padding:5px 7px; }
+.payment-payout-actions .payout-payable { font-weight:700; }
+.payment-payout-row .payment-payout-done { grid-column:3; }
+@media(max-width:1000px) {
+  .payment-payout-row { grid-template-columns:minmax(100px,1fr) minmax(80px,110px); }
+  .payment-payout-row .payment-payout-actions { grid-column:1 / -1; }
+  .payment-payout-row .payment-payout-done { grid-column:1 / -1; }
+}
