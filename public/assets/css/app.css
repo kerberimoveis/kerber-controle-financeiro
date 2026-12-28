@@ -1099,3 +1099,9 @@ main{ width:100%; max-width:none!important; }
 .applied-advance .cancel-advance {background:#4b2020;color:#ff9292;border:1px solid #b94a4a}
 .applied-advance .cancel-advance:hover {background:#682727;color:#fff}
 @media (hover:none) {.applied-advance:hover .defer-payout {display:inline-block}}
+
+/* Pagamentos: menus de filtros acima dos indicadores e da lista. */
+#tab-payments .panel:has(.invoice-filter-controls){contain:none;overflow:visible;position:relative;z-index:30}
+#tab-payments .invoice-filter-controls .field:has(.multi-filter[open]){position:relative;z-index:100}
+#tab-payments .invoice-filter-controls .multi-filter-options{z-index:102}
+#tab-payments .cards,#paymentsList{position:relative;z-index:0}
