@@ -75,14 +75,14 @@ function localDateISO(){const d=new Date();const y=d.getFullYear();const m=Strin
 function applySignatureDateLimit(){const input=$('#saleForm')?.elements?.signatureDate;if(input)input.max=localDateISO();}const formatDate=v=>{if(!v)return '—';const p=String(v).slice(0,10).split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:'—'};
 // Cache de leitura por sessão; alterações invalidam os dados financeiros.
 const financeReadCache=new Map();
-const financeReadActions=new Set(['lookups','settings.get','sales.list','catalog.list','admins.list','audit.list','advances.list','payments.list']);
+const financeReadActions=new Set(['lookups','settings.get','sales.list','catalog.list','admins.list','audit.list','advances.list','payments.list','receipts.list']);
 async function api(action,payload={}){
  const read=financeReadActions.has(action);
  const key=action+':'+JSON.stringify(payload);
  if(read&&financeReadCache.has(key))return financeReadCache.get(key);
  if(!read){
   const result=await requestFinanceiro(action,payload);
-  if(action!=='session'){financeReadCache.clear();notifyFinanceChange();}
+  if(action!=='session'&&action!=='receipts.open'){financeReadCache.clear();notifyFinanceChange();}
   return result;
  }
  const pending=requestFinanceiro(action,payload);
