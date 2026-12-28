@@ -457,6 +457,7 @@ async function loadPayments(force=true){
     '</div>'+
    '</article>';
   }).join(''):'<p class="invoice-empty muted">Ainda não há notas recebidas.</p>';
+  list.querySelectorAll('.payment-payout-row .advance-warning:not([hidden])').forEach(panel=>updateAdvancePayoutAction(panel));
   if(paymentFocusInvoice!==null){
    const target=document.getElementById('payment-invoice-'+paymentFocusInvoice);
    if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.classList.add('invoice-focus-highlight')}
