@@ -449,7 +449,21 @@ function renderPayoutRow(payment,recipient){
 let receiptCache={};
 async function loadReceipts(){receiptCache=(await api('receipts.list')).receipts||{}}
 function receiptField(kind,id,recipient=''){const key='receipt:'+kind+':'+id+(kind==='payment'?':'+recipient:'');const saved=receiptCache[key];return '<span class="receipt-field">'+(saved?'<button type="button" class="secondary" onclick="openReceipt(\''+kind+'\','+id+',\''+recipient+'\')">Ver comprovante</button>':'')+'<label class="receipt-upload">'+(saved?'Substituir comprovante':'Enviar comprovante')+'<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onchange="uploadReceipt(this,\''+kind+'\','+id+',\''+recipient+'\')"></label></span>'}
-async function uploadReceipt(input,kind,id,recipient){const file=input.files[0];if(!file)return;if(file.size>5242880){alert('O arquivo deve ter até 5 MB.');input.value='';return}input.disabled=true;try{const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(file)});await api('receipts.upload',{kind,id,recipient,name:file.name,mime:file.type,data});await loadReceipts();if(kind==='payment')await loadPayments(false);else renderAdvanceHistory()}catch(e){alert(e.message)}finally{input.disabled=false;input.value=''}}
+async function uploadReceipt(input,kind,id,recipient){
+ const file=input.files[0];if(!file)return;
+ const key='receipt:'+kind+':'+id+(kind==='payment'?':'+recipient:'');
+ const replacing=!!receiptCache[key];
+ if(file.size>5242880){showInvoiceStatusFeedback('O arquivo deve ter até 5 MB.',true);input.value='';return}
+ input.disabled=true;
+ showInvoiceStatusFeedback(replacing?'Substituindo comprovante…':'Enviando comprovante…');
+ try{
+  const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(',')[1]);r.onerror=reject;r.readAsDataURL(file)});
+  await api('receipts.upload',{kind,id,recipient,name:file.name,mime:file.type,data});
+  showInvoiceStatusFeedback(replacing?'Comprovante substituído com sucesso.':'Comprovante enviado com sucesso.');
+  await loadReceipts();if(kind==='payment')await loadPayments(false);else renderAdvanceHistory();
+ }catch(e){showInvoiceStatusFeedback(e.message||'Não foi possível enviar o comprovante. Tente novamente.',true)}
+ finally{input.disabled=false;input.value=''}
+}
 async function openReceipt(kind,id,recipient){const tab=window.open('about:blank','_blank');try{const {url}=await api('receipts.open',{kind,id,recipient});if(tab)tab.location.href=url;else window.location.href=url}catch(e){if(tab)tab.close();alert(e.message)}}
 let paymentCache=null;
 async function loadPayments(force=true){
