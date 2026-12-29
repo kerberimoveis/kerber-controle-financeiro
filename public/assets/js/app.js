@@ -440,7 +440,7 @@ function renderPayoutRow(payment,recipient){
  return '<div class="payment-payout-row payment-recipient-'+esc(recipient.key)+(paidAt?' is-paid':' is-pending')+'" data-net="'+Number(payment.net_amount)+'" data-advance-balance="'+balance+'">'+
  '<div class="payment-payout-recipient"><strong>'+name+'</strong><span class="payment-payout-amount">'+money(paidAt&&amount!=null?amount:gross)+'</span>'+
  (!paidAt&&balance&&!draft?.applied?'<span class="advance-balance">Adiantamento pendente: '+money(balance)+'</span>':'')+
- '<span class="payment-payout-status">'+(paidAt?'PAGO':'PENDENTE')+'</span></div>'+
+ '<span class="payment-payout-status">'+(paidAt?(fullyDeducted?'FINALIZADO':'PAGO'):'PENDENTE')+'</span></div>'+
  '<label>Percentual (%)<input type="number" min="0" max="100" step=".0001" class="payout-rate" required value="'+Number(rate)+'" '+(paidAt||draft?.applied?'disabled':'')+' oninput="updatePayoutAmount(this)" onchange="savePayoutDraft(this)"></label>'+
  (paidAt?paidReceipt:
  '<div class="payment-payout-actions">'+
