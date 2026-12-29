@@ -432,10 +432,10 @@ function renderPayoutRow(payment,recipient){
  const balance=outstanding.reduce((n,a)=>n+Number(a.balance),0);
  const gross=Math.round(Number(payment.net_amount)*Number(rate))/100;
  const deduction=draft?.applied?Number(draft.deductionAmount):Math.min(balance,gross);
- const linkedDeductions=person ? (advanceData.advances||[]).filter(a=>Number(a.person_id)===Number(person.id) && String(a.client_name||'').trim().toLowerCase()===String(payment.client_name||'').trim().toLowerCase() && a.client_name && (a.deductions||[]).some(d=>Number(d.invoice_id)===Number(payment.invoice_id))) : [];
- const deductionDates=[...new Set(linkedDeductions.flatMap(a=>(a.deductions||[]).filter(d=>Number(d.invoice_id)===Number(payment.invoice_id)).map(d=>formatDate(d.date))))];
+ const linkedDeductions=[]; if(person) for(const a of (advanceData.advances||[])){if(Number(a.person_id)!==Number(person.id)||!a.client_name||String(a.client_name).trim().toLowerCase()!==String(payment.client_name||'').trim().toLowerCase())continue; if((a.deductions||[]).some(d=>Number(d.invoice_id)===Number(payment.invoice_id)))linkedDeductions.push(a);}
+ const deductionDates=[]; for(const a of linkedDeductions)for(const d of (a.deductions||[])){if(Number(d.invoice_id)===Number(payment.invoice_id)){const date=formatDate(d.date);if(!deductionDates.includes(date))deductionDates.push(date);}}
  const fullyDeducted=!!paidAt&&amount!=null&&Number(amount)<=0.009&&linkedDeductions.length>0;
- const paidReceipt=fullyDeducted?'<div class="payment-payout-receipt"><span class="payment-payout-done">Descontado em '+deductionDates.join(' e ')+'</span>'+linkedDeductions.map(a=>'<button type="button" class="secondary" onclick="openReceipt(\\'advance\\','+Number(a.id)+',\\'\\')">Ver comprovante</button>').join('')+'</div>':'<div class="payment-payout-receipt"><span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>'+receiptField('payment',Number(payment.invoice_id),recipient.key)+'</div>';
+ const paidReceipt=fullyDeducted?'<div class="payment-payout-receipt"><span class="payment-payout-done">Descontado em '+deductionDates.join(' e ')+'</span>'+linkedDeductions.map(a=>'<button type="button" class="secondary" onclick="openAdvanceReceipt('+Number(a.id)+')">Ver comprovante</button>').join('')+'</div>':'<div class="payment-payout-receipt"><span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>'+receiptField('payment',Number(payment.invoice_id),recipient.key)+'</div>';
  const name=((recipient.key==='manager'&&payment.manager_name)?esc(payment.manager_name):(recipient.key==='director'&&payment.director_name)?esc(payment.director_name):recipient.label)+((recipient.key==='broker'&&payment.broker_name)?' · '+esc(payment.broker_name):(recipient.key==='agency'&&payment.agency_broker_name?' · '+esc(payment.agency_broker_name):''));
  return '<div class="payment-payout-row payment-recipient-'+esc(recipient.key)+(paidAt?' is-paid':' is-pending')+'" data-net="'+Number(payment.net_amount)+'" data-advance-balance="'+balance+'">'+
  '<div class="payment-payout-recipient"><strong>'+name+'</strong><span class="payment-payout-amount">'+money(paidAt&&amount!=null?amount:gross)+'</span>'+
@@ -1155,7 +1155,7 @@ function advanceHistoryStatus(a){
 }
 function advanceHistoryReceipt(a){
  if(!receiptCache['receipt:advance:'+a.id])return receiptField('advance',Number(a.id));
- return '<button type="button" class="secondary" onclick="openReceipt(\\'advance\\','+Number(a.id)+',\\'\\')">Ver comprovante</button>';
+ return '<button type="button" class="secondary" onclick="openAdvanceReceipt('+Number(a.id)+')">Ver comprovante</button>';
 }
 function renderAdvanceHistory(){
  const rows=advanceFilteredRows();
@@ -1262,3 +1262,5 @@ function formatAdvanceDiscount(field){
     updateAdvanceTotal();
   });
 }
+
+function openAdvanceReceipt(id){return openReceipt('advance',id,'')}
