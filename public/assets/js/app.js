@@ -861,7 +861,18 @@ function initializeEventHandlers() {
     e.preventDefault();
     const form = e.currentTarget;
     const values = Object.fromEntries(new FormData(form));
+    const rateField=form.elements.commissionRate;
+    const manualField=form.elements.grossCommissionOverride;
+    const hasManual=manualField.value.trim()!=='';
+    rateField.setCustomValidity('');
+    manualField.setCustomValidity('');
+    if (!hasManual && !rateField.value.trim()) {
+      rateField.setCustomValidity('Informe o percentual ou a comissão bruta manual.');
+      rateField.reportValidity();
+      return;
+    }
     for (const name of ['gvv','commissionRate']) {
+      if(name==='commissionRate' && !rateField.value.trim() && hasManual){values[name]='';continue;}
       const field = form.elements[name];
       const n = parseSaleNumber(field.value);
       if (!Number.isFinite(n) || n < 0 || (name === 'commissionRate' && n > 100)) {
