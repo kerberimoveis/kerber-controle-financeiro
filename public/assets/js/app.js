@@ -1207,3 +1207,9 @@ function formatAdvanceDiscount(field){
  field.setSelectionRange(field.value.length,field.value.length);
  updateAdvancePayoutAction(field);
 }
+
+// Revalidar as duas formas alternativas de comissão ao editar qualquer uma delas.
+{ const form=document.querySelector('#saleForm');
+  if(form) for(const field of [form.elements.commissionRate,form.elements.grossCommissionOverride])
+    field.addEventListener('input',()=>form.elements.commissionRate.setCustomValidity(''));
+}
