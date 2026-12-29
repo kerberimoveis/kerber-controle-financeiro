@@ -1154,13 +1154,13 @@ $('#advanceBeneficiaryBrokerage').addEventListener('change',()=>{renderAdvanceBe
 $('#advancePerson').addEventListener('change',refreshAdvanceInvoices);
 $('#advanceType').addEventListener('change',refreshAdvanceInvoices);
 $('#advanceInvoice').addEventListener('change',updateAdvanceShare);
-function updateAdvanceTotal(){const v=Number($('#advancePrincipal').value),r=Number($('#advanceRate').value);$('#advanceTotal').textContent=money(v*(1+r/100))}
+function updateAdvanceTotal(){const v=parseSaleNumber($('#advancePrincipal').value) || 0,r=Number($('#advanceRate').value);$('#advanceTotal').textContent=money(v*(1+r/100))}
 $('#advancePrincipal').addEventListener('input',updateAdvanceTotal);
 $('#advanceRate').addEventListener('input',updateAdvanceTotal);
 $('#advanceForm').addEventListener('submit',async e=>{
  e.preventDefault();const form=e.currentTarget,b=form.querySelector('button'),msg=$('#advanceMessage');b.disabled=true;
  try{
-  const linked=$('#advanceType').value==='invoice',p=advanceData.people.find(x=>Number(x.id)===Number($('#advancePerson').value)),inv=advanceData.invoices.find(x=>Number(x.id)===Number($('#advanceInvoice').value)),principal=Number($('#advancePrincipal').value);
+  const linked=$('#advanceType').value==='invoice',p=advanceData.people.find(x=>Number(x.id)===Number($('#advancePerson').value)),inv=advanceData.invoices.find(x=>Number(x.id)===Number($('#advanceInvoice').value)),principal=parseSaleNumber($('#advancePrincipal').value) || 0;
   if(linked&&(!inv||principal>advanceAvailableShare(p,inv)))throw new Error('O valor informado ultrapassa o saldo disponível da sua comissão nesta nota. Considere os adiantamentos anteriores.');
   await api('advances.create',{personId:Number($('#advancePerson').value),invoiceId:linked?Number($('#advanceInvoice').value):null,principal,rate:Number($('#advanceRate').value),note:$('#advanceNote').value});
   form.reset();updateAdvanceTotal();await loadAdvances();msg.textContent='Adiantamento salvo com sucesso.';paymentCache=null;
@@ -1226,4 +1226,17 @@ function formatAdvanceDiscount(field){
 { const form=document.querySelector('#saleForm');
   if(form) for(const field of [form.elements.commissionRate,form.elements.grossCommissionOverride])
     field.addEventListener('input',()=>form.elements.commissionRate.setCustomValidity(''));
+}
+
+// Máscara monetária do adiantamento; a API recebe o valor numérico.
+{ const field=document.querySelector('#advancePrincipal');
+  if(field) field.addEventListener('input',()=>{
+    const digits=field.value.replace(/\D/g,'');
+    if(!digits){field.value='';return;}
+    const cents=Number(digits);
+    if(!Number.isSafeInteger(cents))return;
+    field.value=money(cents/100);
+    field.setSelectionRange(field.value.length,field.value.length);
+    updateAdvanceTotal();
+  });
 }
