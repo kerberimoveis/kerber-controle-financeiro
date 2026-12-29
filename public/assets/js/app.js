@@ -432,7 +432,7 @@ function renderPayoutRow(payment,recipient){
  const balance=outstanding.reduce((n,a)=>n+Number(a.balance),0);
  const gross=Math.round(Number(payment.net_amount)*Number(rate))/100;
  const deduction=draft?.applied?Number(draft.deductionAmount):Math.min(balance,gross);
- const linkedDeductions=person?(advanceData.advances||[]).filter(a=>Number(a.person_id)===Number(person.id)&&String(a.client_name||'').trim().toLowerCase()===String(payment.client_name||'').trim().toLowerCase()&&a.client_name&&((a.deductions||[]).some(d=>Number(d.invoice_id)===Number(payment.invoice_id)))):[];
+ const linkedDeductions=person ? (advanceData.advances||[]).filter(a=>Number(a.person_id)===Number(person.id) && String(a.client_name||'').trim().toLowerCase()===String(payment.client_name||'').trim().toLowerCase() && a.client_name && (a.deductions||[]).some(d=>Number(d.invoice_id)===Number(payment.invoice_id))) : [];
  const deductionDates=[...new Set(linkedDeductions.flatMap(a=>(a.deductions||[]).filter(d=>Number(d.invoice_id)===Number(payment.invoice_id)).map(d=>formatDate(d.date))))];
  const fullyDeducted=!!paidAt&&amount!=null&&Number(amount)<=0.009&&linkedDeductions.length>0;
  const paidReceipt=fullyDeducted?'<div class="payment-payout-receipt"><span class="payment-payout-done">Descontado em '+deductionDates.join(' e ')+'</span>'+linkedDeductions.map(a=>'<button type="button" class="secondary" onclick="openReceipt(\\'advance\\','+Number(a.id)+',\\'\\')">Ver comprovante</button>').join('')+'</div>':'<div class="payment-payout-receipt"><span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>'+receiptField('payment',Number(payment.invoice_id),recipient.key)+'</div>';
