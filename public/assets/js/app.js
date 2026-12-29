@@ -1091,8 +1091,16 @@ function renderAdvanceOverview(){
  const oldBrokerage=brokerageSelect.value,oldPerson=personSelect.value;
  const brokerages=[...new Map(advanceData.people.filter(p=>p.brokerage_id).map(p=>[String(p.brokerage_id),{id:p.brokerage_id,name:p.brokerage_name}])).values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
  brokerageSelect.innerHTML='<option value="all">Todas as imobiliárias</option>'+brokerages.map(b=>'<option value="'+Number(b.id)+'">'+esc(b.name)+'</option>').join('');
- personSelect.innerHTML='<option value="all">Todos os beneficiários</option>'+advanceData.people.map(p=>'<option value="'+Number(p.id)+'">'+esc(advancePersonLabel(p))+'</option>').join('');
- brokerageSelect.value=oldBrokerage;personSelect.value=oldPerson;
+ brokerageSelect.value=brokerages.some(b=>String(b.id)===oldBrokerage)?oldBrokerage:'all';
+ renderAdvanceHistoryBeneficiaries(oldPerson);
+}
+function renderAdvanceHistoryBeneficiaries(preferredPerson){
+ const brokerageSelect=$('#advanceHistoryBrokerage'),personSelect=$('#advanceHistoryPerson');
+ const brokerageId=brokerageSelect.value||'all',previous=preferredPerson??personSelect.value;
+ const people=(advanceData.people||[]).filter(p=>brokerageId==='all'||String(p.brokerage_id||'')===brokerageId)
+  .sort((a,b)=>advancePersonLabel(a).localeCompare(advancePersonLabel(b),'pt-BR'));
+ personSelect.innerHTML='<option value="all">Todos os beneficiários</option>'+people.map(p=>'<option value="'+Number(p.id)+'">'+esc(advancePersonLabel(p))+'</option>').join('');
+ personSelect.value=people.some(p=>String(p.id)===previous)?previous:'all';
 }
 function advanceInvoiceShare(person,invoice){
  if(!person||!invoice)return 0;
@@ -1140,7 +1148,8 @@ function renderAdvanceHistory(){
  const rows=advanceFilteredRows();
  $('#advanceList').innerHTML=rows.length?'<div class="advance-table-wrap"><table class="advance-history-table"><thead><tr><th>Data</th><th>Beneficiário</th><th>Origem</th><th>Concedido</th><th>Total previsto</th><th>Descontado</th><th>Saldo</th><th>Comprovante</th></tr></thead><tbody>'+rows.map(a=>'<tr><td>Pago em '+formatDate(a.created_at)+'</td><td><strong>'+esc(a.person_name)+'</strong><small>'+esc(a.brokerage_name||'')+'</small></td><td>'+(a.invoice_id?'Nota Nº '+esc(a.invoice_number||'—')+' · '+esc(a.client_name||''):'Avulso')+'</td><td>'+money(a.principal)+'</td><td>'+money(a.total)+'</td><td>'+money(a.deducted)+'</td><td><strong class="'+(Number(a.balance)>0.009?'advance-open-value':'advance-settled-value')+'">'+money(Math.max(0,Number(a.balance||0)))+'</strong></td><td class="advance-receipt-cell">'+receiptField('advance',Number(a.id))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Nenhum adiantamento encontrado para os filtros selecionados.</p>';
 }
-['advanceHistoryPerson','advanceHistoryBrokerage','advanceHistoryFrom','advanceHistoryTo'].forEach(id=>$('#'+id)?.addEventListener('change',renderAdvanceHistory));
+$('#advanceHistoryBrokerage')?.addEventListener('change',()=>{renderAdvanceHistoryBeneficiaries();renderAdvanceHistory()});
+['advanceHistoryPerson','advanceHistoryFrom','advanceHistoryTo'].forEach(id=>$('#'+id)?.addEventListener('change',renderAdvanceHistory));
 
 async function loadPeopleSettings(){
  try{
