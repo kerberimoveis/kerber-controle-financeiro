@@ -443,7 +443,7 @@ function renderPayoutRow(payment,recipient){
  '<div class="payment-payout-recipient"><strong>'+name+'</strong><span class="payment-payout-amount">'+money(paidAt&&amount!=null?amount:gross)+'</span>'+
  (!paidAt&&balance&&!draft?.applied?'<span class="advance-balance">Adiantamento pendente: '+money(balance)+'</span>':'')+
  '<span class="payment-payout-status">'+(paidAt?(fullyDeducted?'DESCONTADO':'PAGO'):'PENDENTE')+'</span></div>'+
- '<label>Percentual (%)<input type="number" min="0" max="100" step=".0001" class="payout-rate" required value="'+Number(rate)+'" '+(paidAt||draft?.applied?'disabled':'')+' oninput="this.dataset.edited='true';updatePayoutAmount(this)" onchange="savePayoutDraft(this)"></label>'+
+ '<label>Percentual (%)<input type="number" min="0" max="100" step=".0001" class="payout-rate" required value="'+Number(rate)+'" '+(paidAt||draft?.applied?'disabled':'')+' oninput="this.dataset.edited=1;updatePayoutAmount(this)" onchange="savePayoutDraft(this)"></label>'+
  (paidAt?paidReceipt:
  '<div class="payment-payout-actions">'+
  (draft?.applied?'<div class="applied-advance" tabindex="0"><button type="button" class="defer-payout" disabled>DESCONTADO</button><button type="button" class="cancel-advance" onclick="cancelAppliedAdvance(this)">Cancelar</button></div><div class="advance-warning"><span class="payout-payable">Pagar: '+money(gross-deduction)+'</span><span class="advance-remaining">Adiantamento restante: '+money(balance)+'</span></div>':
@@ -551,7 +551,7 @@ function reconcilePaymentList(list,markup){
       if(oldRow){
        const snapshot=paymentRenderSnapshots.get(oldRow)||oldRow.outerHTML;
        if(snapshot!==newRow.outerHTML){
-        if(oldRow.contains(document.activeElement)&&document.activeElement.matches('input,select,textarea')||oldRow.querySelector('[data-edited="true"]')){wanted.add(oldRow);deferred=true}
+        if(oldRow.contains(document.activeElement)&&document.activeElement.matches('input,select,textarea')||oldRow.querySelector('[data-edited="1"]')){wanted.add(oldRow);deferred=true}
         else{oldRow.replaceWith(newRow);paymentRenderSnapshots.set(newRow,newRow.outerHTML);wanted.add(newRow)}
        }else wanted.add(oldRow);
       }else{oldList.appendChild(newRow);paymentRenderSnapshots.set(newRow,newRow.outerHTML);wanted.add(newRow)}
@@ -1296,7 +1296,7 @@ function validateAdvanceDiscount(field){
 }
 function formatAdvanceDiscount(field){
  const amount=advanceDiscountValue(field);
- field.dataset.edited='true';
+ field.dataset.edited='1';
  field.value=money(amount);
  field.setCustomValidity('');
  field.setSelectionRange(field.value.length,field.value.length);
