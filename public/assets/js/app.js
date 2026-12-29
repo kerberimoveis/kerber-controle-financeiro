@@ -1144,9 +1144,18 @@ function updateAdvanceShare(){
   $('#advanceShare').textContent='Sua participação: '+money(share)+'. Já adiantado nesta nota: '+money(used)+'. Disponível para novo adiantamento: '+money(available)+'.';
  }else{input.removeAttribute('max');$('#advanceShare').textContent=linked?'Selecione uma nota para consultar sua participação.':'Adiantamento avulso sem vínculo com nota.';}
 }
+function advanceHistoryStatus(a){
+ const dates=[...new Set((a.deductions||[]).map(d=>formatDate(d.date)))];
+ const finished=Number(a.balance)<=0.009&&dates.length>0;
+ return finished?'Finalizado · Descontado em '+dates.join(' e '):'Pendente · Pago em '+formatDate(a.created_at);
+}
+function advanceHistoryReceipt(a){
+ if(!receiptCache['receipt:advance:'+a.id])return receiptField('advance',Number(a.id));
+ return '<button type="button" class="secondary" onclick="openReceipt(\\'advance\\','+Number(a.id)+',\\'\\')">Ver comprovante</button>';
+}
 function renderAdvanceHistory(){
  const rows=advanceFilteredRows();
- $('#advanceList').innerHTML=rows.length?'<div class="advance-table-wrap"><table class="advance-history-table"><thead><tr><th>Data</th><th>Beneficiário</th><th>Origem</th><th>Concedido</th><th>Total previsto</th><th>Descontado</th><th>Saldo</th><th>Comprovante</th></tr></thead><tbody>'+rows.map(a=>'<tr><td>Pago em '+formatDate(a.created_at)+'</td><td><strong>'+esc(a.person_name)+'</strong><small>'+esc(a.brokerage_name||'')+'</small></td><td>'+(a.invoice_id?'Nota Nº '+esc(a.invoice_number||'—')+' · '+esc(a.client_name||''):'Avulso')+'</td><td>'+money(a.principal)+'</td><td>'+money(a.total)+'</td><td>'+money(a.deducted)+'</td><td><strong class="'+(Number(a.balance)>0.009?'advance-open-value':'advance-settled-value')+'">'+money(Math.max(0,Number(a.balance||0)))+'</strong></td><td class="advance-receipt-cell">'+receiptField('advance',Number(a.id))+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Nenhum adiantamento encontrado para os filtros selecionados.</p>';
+ $('#advanceList').innerHTML=rows.length?'<div class="advance-table-wrap"><table class="advance-history-table"><thead><tr><th>Data</th><th>Beneficiário</th><th>Origem</th><th>Concedido</th><th>Total previsto</th><th>Descontado</th><th>Saldo</th><th>Comprovante</th></tr></thead><tbody>'+rows.map(a=>'<tr><td>'+esc(advanceHistoryStatus(a))+'</td><td><strong>'+esc(a.person_name)+'</strong><small>'+esc(a.brokerage_name||'')+'</small></td><td>'+(a.invoice_id?'Nota Nº '+esc(a.invoice_number||'—')+' · '+esc(a.client_name||''):'Avulso')+'</td><td>'+money(a.principal)+'</td><td>'+money(a.total)+'</td><td>'+money(a.deducted)+'</td><td><strong class="'+(Number(a.balance)>0.009?'advance-open-value':'advance-settled-value')+'">'+money(Math.max(0,Number(a.balance||0)))+'</strong></td><td class="advance-receipt-cell">'+advanceHistoryReceipt(a)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Nenhum adiantamento encontrado para os filtros selecionados.</p>';
 }
 $('#advanceHistoryBrokerage')?.addEventListener('change',()=>{renderAdvanceHistoryBeneficiaries();renderAdvanceHistory()});
 ['advanceHistoryPerson','advanceHistoryFrom','advanceHistoryTo'].forEach(id=>$('#'+id)?.addEventListener('change',renderAdvanceHistory));
