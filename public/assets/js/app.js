@@ -515,7 +515,7 @@ async function loadPayments(force=true){
    if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.classList.add('invoice-focus-highlight')}
    paymentFocusInvoice=null;
   }
- }catch(error){list.textContent=error.message}
+ }catch(error){if(!paymentCache)list.textContent=error.message;else console.warn('Não foi possível atualizar pagamentos',error)}
 }
 
 const paymentRenderSnapshots=new WeakMap();
@@ -1296,7 +1296,7 @@ function validateAdvanceDiscount(field){
 }
 function formatAdvanceDiscount(field){
  const amount=advanceDiscountValue(field);
- field.dataset.edited='1';
+ field.dataset.edited='true';
  field.value=money(amount);
  field.setCustomValidity('');
  field.setSelectionRange(field.value.length,field.value.length);
