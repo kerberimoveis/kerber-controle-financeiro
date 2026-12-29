@@ -1111,3 +1111,8 @@ main{ width:100%; max-width:none!important; }
 .receipt-upload{display:inline-flex;align-items:center;cursor:pointer;border:1px solid #80652e;border-radius:8px;padding:8px 12px;color:#f0cf83;background:#292319;font-size:13px;font-weight:600;position:relative;overflow:hidden}
 .receipt-upload:hover{background:#3a301c}.receipt-upload:focus-within{outline:2px solid #c9a34a}
 .receipt-upload input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+
+/* Data e comprovante do repasse na mesma linha. */
+.payment-payout-row .payment-payout-receipt{grid-column:3;display:flex;align-items:center;justify-content:flex-end;gap:12px;white-space:nowrap}
+.payment-payout-receipt .receipt-field{margin-left:0;flex-wrap:nowrap}
+@media(max-width:700px){.payment-payout-row .payment-payout-receipt{grid-column:1/-1;justify-content:flex-start;flex-wrap:wrap}}
