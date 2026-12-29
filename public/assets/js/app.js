@@ -114,7 +114,7 @@ async function requestFinanceiro(action,payload={}){const {data,error}=await sup
 }
 if(data?.error)throw new Error(typeof data.error==='string'&&!/edge function|non-2xx|postgres|sql|stack|exception|duplicate key|constraint|internal server|pgrst/i.test(data.error)?data.error:'Não foi possível concluir a operação. Tente novamente em instantes.');if((action.startsWith('sales.')&&action!=='sales.list')||action.startsWith('invoices.')||action==='payments.markPayout'){salesLoaded=false;homeData=null}if(action.startsWith('catalog.')&&!action.endsWith('.list')){const type=payload.type||$('#catalogType')?.value;if(type)catalogLoaded[type]=false}if(action.startsWith('admins.')&&!action.endsWith('.list'))adminCache.loaded=false;return data}
 function showMainMenu(){showTab('home')}
-function showTab(t){document.querySelectorAll('[id^=tab-]').forEach(x=>x.classList.add('hidden'));$('#tab-'+t).classList.remove('hidden');const activeTab=t==='new'?'sales':t;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===activeTab));$('#backButton').classList.add('hidden');$('#pageTitle').textContent=({home:'Painel financeiro',sales:'Vendas',new:'Cadastro de venda',invoices:'Notas',payments:'Pagamentos',advances:'Adiantamentos',settings:'Configurações'})[t]||'Kerber Financeiro';$('#pageSubtitle').textContent=({home:'Visão consolidada das quatro imobiliárias',sales:'Consulte e gerencie as vendas cadastradas',new:'Informe os dados da nova venda',invoices:'Controle e acompanhamento das notas fiscais',payments:'Controle de pagamentos',advances:'Controle de adiantamentos',settings:''})[t]||'';if(t==='sales')loadSales(false);if(t==='invoices')loadInvoiceControl(false);if(t==='payments')loadPayments(false);if(t==='advances')loadAdvances();if(t==='home')loadHome(false);if(t==='settings'){document.querySelectorAll('.settings-section').forEach(x=>x.classList.add('hidden'));$('.settings-home').classList.remove('hidden');loadSettings(false)}}
+function showTab(t){document.querySelectorAll('[id^=tab-]').forEach(x=>x.classList.add('hidden'));$('#tab-'+t).classList.remove('hidden');const activeTab=t==='new'?'sales':t;document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===activeTab));$('#backButton').classList.add('hidden');$('#pageTitle').textContent=({home:'Painel financeiro',sales:'Vendas',new:'Cadastro de venda',invoices:'Notas',payments:'Pagamentos',advances:'Adiantamentos',settings:'Configurações'})[t]||'Kerber Financeiro';$('#pageSubtitle').textContent=({home:'Visão consolidada das quatro imobiliárias',sales:'Consulte e gerencie as vendas cadastradas',new:'Informe os dados da nova venda',invoices:'Controle e acompanhamento das notas fiscais',payments:'Controle de pagamentos',advances:'Controle de adiantamentos',settings:''})[t]||'';if(t==='sales')loadSales(false);if(t==='invoices')loadInvoiceControl(false);if(t==='payments')loadPayments(true);if(t==='advances')loadAdvances();if(t==='home')loadHome(false);if(t==='settings'){document.querySelectorAll('.settings-section').forEach(x=>x.classList.add('hidden'));$('.settings-home').classList.remove('hidden');loadSettings(false)}}
 async function boot(){try{const {data}=await supabaseClient.auth.getSession();if(data.session){const s=await api('session');await enterApplication(s.administrator.name)}}catch(e){console.error(e);await supabaseClient.auth.signOut()}}
 function showAppLoading(message='Preparando seu painel financeiro...',done=0,total=11,error=false){const overlay=$('#appLoading');if(!overlay)return;overlay.classList.remove('hidden');if(!error)$('#appLoadingRetry').classList.add('hidden');$('#appLoadingMessage').textContent=message;$('#appLoadingCount').textContent=error?'':done+' de '+total+' etapas concluídas';$('#appLoadingBar').style.width=(error?100:Math.round(done/total*100))+'%';$('#appLoadingError').classList.toggle('hidden',!error)}
 function hideAppLoading(){$('#appLoading')?.classList.add('hidden')}
@@ -344,7 +344,7 @@ function invoiceActionBusy(id,busy,label){
 async function refreshInvoiceViews(saleId){
  // Uma única consulta atualiza o cache compartilhado; as telas seguintes reutilizam os dados.
  await loadInvoiceControl(true);
- await Promise.all([loadSales(false),loadHome(false)]);
+ await Promise.all([loadSales(false),loadHome(false),loadPayments(true)]);
 }
 async function saveInvoice(event,id){
  event.preventDefault();if(invoicePending.has(id))return;
@@ -443,7 +443,7 @@ function renderPayoutRow(payment,recipient){
  '<div class="payment-payout-recipient"><strong>'+name+'</strong><span class="payment-payout-amount">'+money(paidAt&&amount!=null?amount:gross)+'</span>'+
  (!paidAt&&balance&&!draft?.applied?'<span class="advance-balance">Adiantamento pendente: '+money(balance)+'</span>':'')+
  '<span class="payment-payout-status">'+(paidAt?(fullyDeducted?'DESCONTADO':'PAGO'):'PENDENTE')+'</span></div>'+
- '<label>Percentual (%)<input type="number" min="0" max="100" step=".0001" class="payout-rate" required value="'+Number(rate)+'" '+(paidAt||draft?.applied?'disabled':'')+' oninput="updatePayoutAmount(this)" onchange="savePayoutDraft(this)"></label>'+
+ '<label>Percentual (%)<input type="number" min="0" max="100" step=".0001" class="payout-rate" required value="'+Number(rate)+'" '+(paidAt||draft?.applied?'disabled':'')+' oninput="this.dataset.edited='true';updatePayoutAmount(this)" onchange="savePayoutDraft(this)"></label>'+
  (paidAt?paidReceipt:
  '<div class="payment-payout-actions">'+
  (draft?.applied?'<div class="applied-advance" tabindex="0"><button type="button" class="defer-payout" disabled>DESCONTADO</button><button type="button" class="cancel-advance" onclick="cancelAppliedAdvance(this)">Cancelar</button></div><div class="advance-warning"><span class="payout-payable">Pagar: '+money(gross-deduction)+'</span><span class="advance-remaining">Adiantamento restante: '+money(balance)+'</span></div>':
@@ -476,7 +476,7 @@ async function loadPayments(force=true){
  const list=$('#paymentsList');
  try{
   if(force||!paymentCache){
-   list.innerHTML='<p class="muted">Carregando pagamentos...</p>';
+   if(!paymentCache)list.innerHTML='<p class="muted">Carregando pagamentos...</p>';
    const [result]=await Promise.all([api('payments.list'),salesLoaded?Promise.resolve():api('sales.list').then(data=>{sales=data;salesLoaded=true})]);
    paymentCache=result.payments||[];
    advanceData=await api('advances.list');
@@ -494,7 +494,7 @@ async function loadPayments(force=true){
   const finalizedCount=payments.reduce((total,payment)=>total+applicablePaymentRecipients(payment).filter(recipient=>Boolean(payment[recipient.paidField])).length,0);
   $('#paymentSummary').innerHTML='<div class="card payment-summary-status payment-summary-awaiting"><small>Aguardando repasse</small><b>'+awaitingPayoutCount+'</b></div><div class="card payment-summary-status payment-summary-finalized"><small>Finalizados</small><b>'+finalizedCount+'</b></div>';
   if(paymentFocusInvoice!==null)expandedPaymentInvoices.add(String(paymentFocusInvoice));
-  list.innerHTML=payments.length?payments.map(payment=>{
+  const paymentMarkup=payments.length?payments.map(payment=>{
    const key=String(Number(payment.invoice_id)),expanded=expandedPaymentInvoices.has(key);
    const applicableRecipients=payoutRecipients.filter(recipient=>recipient.key==='agency'?payment.agency_broker_id!=null:recipient.key!=='broker'||payment.broker_name);
    const allRecipientsPaid=applicableRecipients.length>0&&applicableRecipients.every(recipient=>Boolean(payment[recipient.paidField]));
@@ -509,12 +509,63 @@ async function loadPayments(force=true){
     '</div>'+
    '</article>';
   }).join(''):'<p class="invoice-empty muted">Ainda não há notas recebidas.</p>';
+  reconcilePaymentList(list,paymentMarkup);
   if(paymentFocusInvoice!==null){
    const target=document.getElementById('payment-invoice-'+paymentFocusInvoice);
    if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.classList.add('invoice-focus-highlight')}
    paymentFocusInvoice=null;
   }
  }catch(error){list.textContent=error.message}
+}
+
+const paymentRenderSnapshots=new WeakMap();
+function reconcilePaymentList(list,markup){
+ const template=document.createElement('template');template.innerHTML=markup;
+ const incoming=[...template.content.children];
+ const existing=new Map([...list.children].filter(el=>el.id).map(el=>[el.id,el]));
+ const keep=new Set();
+ for(const next of incoming){
+  if(!next.id){list.replaceChildren(next);return}
+  let current=existing.get(next.id);
+  if(!current){current=next;paymentRenderSnapshots.set(current,current.outerHTML)}
+  else {
+   const nextHTML=next.outerHTML;
+   if(paymentRenderSnapshots.get(current)!==nextHTML){
+    const expanded=current.classList.contains('payment-invoice-expanded');
+    current.className=next.className;current.classList.toggle('payment-invoice-expanded',expanded);
+    for(const selector of ['.payment-invoice-header','.payment-invoice-meta']){
+     const oldPart=current.querySelector(selector),newPart=next.querySelector(selector);
+     if(oldPart&&newPart){
+      if(selector==='.payment-invoice-header')newPart.setAttribute('aria-expanded',String(expanded));
+      if(oldPart.outerHTML!==newPart.outerHTML)oldPart.replaceWith(newPart);
+     }
+    }
+    const oldList=current.querySelector('.payment-payout-list'),newList=next.querySelector('.payment-payout-list');
+    let deferred=false;
+    if(oldList&&newList){
+     const keyOf=row=>[...row.classList].find(c=>c.startsWith('payment-recipient-'));
+     const byKey=new Map([...oldList.children].map(row=>[keyOf(row),row]));
+     const wanted=new Set();
+     for(const newRow of [...newList.children]){
+      const oldRow=byKey.get(keyOf(newRow));
+      if(oldRow){
+       const snapshot=paymentRenderSnapshots.get(oldRow)||oldRow.outerHTML;
+       if(snapshot!==newRow.outerHTML){
+        if(oldRow.contains(document.activeElement)&&document.activeElement.matches('input,select,textarea')||oldRow.querySelector('[data-edited="true"]')){wanted.add(oldRow);deferred=true}
+        else{oldRow.replaceWith(newRow);paymentRenderSnapshots.set(newRow,newRow.outerHTML);wanted.add(newRow)}
+       }else wanted.add(oldRow);
+      }else{oldList.appendChild(newRow);paymentRenderSnapshots.set(newRow,newRow.outerHTML);wanted.add(newRow)}
+     }
+     for(const row of [...oldList.children])if(!wanted.has(row))row.remove();
+    }
+    if(!deferred)paymentRenderSnapshots.set(current,nextHTML);
+   }
+  }
+  keep.add(current);
+  const index=keep.size-1;
+  if(list.children[index]!==current)list.insertBefore(current,list.children[index]||null);
+ }
+ for(const child of [...list.children])if(!keep.has(child))child.remove();
 }
 const payoutPending=new Set();
 function updateAdvancePayoutAction(input){
@@ -548,6 +599,7 @@ async function deferAdvancePayout(button){
   await api('payments.applyAdvance',{invoiceId:Number(action.dataset.invoice),recipient:action.dataset.recipient,rate:Number(rate.value),deductionAmount:advanceDiscountValue(field)});
   button.textContent='Descontado';
   showInvoiceStatusFeedback('Adiantamento descontado com sucesso.');
+  row.querySelectorAll('input').forEach(i=>delete i.dataset.edited);
   await loadPayments();
  }catch(error){showInvoiceStatusFeedback(error.message||'Não foi possível descontar o adiantamento.',true);button.disabled=false;button.textContent=original}
 }
@@ -555,7 +607,7 @@ async function cancelAppliedAdvance(button){
  const row=button.closest('.payment-payout-row'), action=row.querySelector('.confirm-payout');
  if(!confirm('Cancelar o desconto e devolver o valor ao saldo do adiantamento?'))return;
  button.disabled=true;
- try{await api('payments.cancelAdvance',{invoiceId:Number(action.dataset.invoice),recipient:action.dataset.recipient});await loadPayments()}
+ try{await api('payments.cancelAdvance',{invoiceId:Number(action.dataset.invoice),recipient:action.dataset.recipient});row.querySelectorAll('input').forEach(i=>delete i.dataset.edited);await loadPayments()}
  catch(error){alert(error.message);button.disabled=false}
 }
 async function markPaymentPayout(invoiceId,recipient,button){
@@ -573,7 +625,7 @@ async function markPaymentPayout(invoiceId,recipient,button){
  if(!Number.isFinite(rate)||rate<0||rate>100){input.setCustomValidity('Informe um percentual entre 0 e 100%.');input.reportValidity();return}
  if(!confirm((deductionAmount>0?'Descontar adiantamento e confirmar o pagamento ao ':'Confirmar o pagamento ao ')+(payoutRecipients.find(item=>item.key===recipient)?.label||recipient)+' — '+(applied?row.querySelector('.payout-payable').textContent:row.querySelector('.payment-payout-amount').textContent)+'?'))return;
  payoutPending.add(invoiceId+':'+recipient);button.disabled=true;
- try{const deferAdvanceIds=Array.from(button.closest('.payment-payout-row').querySelectorAll('.defer-advance:checked')).map(x=>Number(x.value));await api('payments.markPayout',{invoiceId,recipient,rate,deferAdvanceIds,deductionAmount});await loadPayments()}
+ try{const deferAdvanceIds=Array.from(button.closest('.payment-payout-row').querySelectorAll('.defer-advance:checked')).map(x=>Number(x.value));await api('payments.markPayout',{invoiceId,recipient,rate,deferAdvanceIds,deductionAmount});row.querySelectorAll('input').forEach(i=>delete i.dataset.edited);await loadPayments()}
  catch(error){alert(error.message);button.disabled=false}
  finally{payoutPending.delete(invoiceId+':'+recipient)}
 }
@@ -1271,3 +1323,12 @@ function formatAdvanceDiscount(field){
 }
 
 function openAdvanceReceipt(id){return openReceipt('advance',id,'')}
+let paymentSyncRunning=false;
+setInterval(async()=>{
+ const tab=document.getElementById('tab-payments');
+ if(document.hidden||!tab||tab.classList.contains('hidden')||paymentSyncRunning||payoutPending.size)return;
+ paymentSyncRunning=true;
+ try{sales=await api('sales.list');salesLoaded=true;await loadPayments(true)}
+ catch(error){console.warn('Sincronização de pagamentos indisponível',error)}
+ finally{paymentSyncRunning=false}
+},30000);
