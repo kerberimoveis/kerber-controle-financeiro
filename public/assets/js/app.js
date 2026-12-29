@@ -436,7 +436,7 @@ function renderPayoutRow(payment,recipient){
  const deductionDates=[]; for(const a of linkedDeductions)for(const d of (a.deductions||[])){if(Number(d.invoice_id)===Number(payment.invoice_id)){const date=formatDate(d.date);if(!deductionDates.includes(date))deductionDates.push(date);}}
  // Only the advances associated with this invoice determine its discount status.
  const noteHasOpenAdvance=person&&(advanceData.advances||[]).some(a=>Number(a.person_id)===Number(person.id)&&Number(a.invoice_id)===Number(payment.invoice_id)&&Number(a.balance)>0.009);
- const fullyDeducted=!!paidAt&&linkedDeductions.length>0&&!noteHasOpenAdvance;
+ const fullyDeducted=!!paidAt&&linkedDeductions.length>0&&Number(amount)===0;
  const paidReceipt=fullyDeducted?'<div class="payment-payout-receipt"><span class="payment-payout-done">Descontado em '+deductionDates.join(' e ')+'</span>'+linkedDeductions.map(a=>'<button type="button" class="secondary" onclick="openAdvanceReceipt('+Number(a.id)+')">Ver comprovante</button>').join('')+'</div>':'<div class="payment-payout-receipt"><span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>'+receiptField('payment',Number(payment.invoice_id),recipient.key)+'</div>';
  const name=((recipient.key==='manager'&&payment.manager_name)?esc(payment.manager_name):(recipient.key==='director'&&payment.director_name)?esc(payment.director_name):recipient.label)+((recipient.key==='broker'&&payment.broker_name)?' · '+esc(payment.broker_name):(recipient.key==='agency'&&payment.agency_broker_name?' · '+esc(payment.agency_broker_name):''));
  return '<div class="payment-payout-row payment-recipient-'+esc(recipient.key)+(paidAt?' is-paid':' is-pending')+'" data-net="'+Number(payment.net_amount)+'" data-advance-balance="'+balance+'">'+
