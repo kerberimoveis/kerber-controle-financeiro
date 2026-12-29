@@ -1124,8 +1124,8 @@ function advanceInvoiceShare(person,invoice){
 function refreshAdvanceInvoices(){
  const p=advanceData.people.find(x=>Number(x.id)===Number($('#advancePerson').value));
  const sel=$('#advanceInvoice'),old=sel.value;
- const rows=advanceData.invoices.filter(i=>p&&advanceInvoiceShare(p,i)>0&&(p.role==='director'||(p.role==='manager'&&Number(p.brokerage_id)===Number(i.brokerage_id))||(p.role==='broker'&&(Number(p.broker_id)===Number(i.broker_id)||Number(p.broker_id)===Number(i.agency_broker_id)))));
- sel.innerHTML='<option value="">Selecione a nota</option>'+rows.map(i=>'<option value="'+Number(i.id)+'">Nota Nº '+esc(i.invoice_number)+' · '+esc(i.client_name)+(i.paid?' · Aguardando repasse':' · Aguardando pagamento')+' · Sua participação: '+money(advanceInvoiceShare(p,i))+'</option>').join('');
+ const rows=advanceData.invoices.filter(i=>p&&advanceAvailableShare(p,i)>0&&(p.role==='director'||(p.role==='manager'&&Number(p.brokerage_id)===Number(i.brokerage_id))||(p.role==='broker'&&(Number(p.broker_id)===Number(i.broker_id)||Number(p.broker_id)===Number(i.agency_broker_id)))));
+ sel.innerHTML='<option value="">Selecione a nota</option>'+rows.map(i=>'<option value="'+Number(i.id)+'">Nota Nº '+esc(i.invoice_number)+' · '+esc(i.client_name)+(i.paid?' · Aguardando repasse':' · Aguardando pagamento')+' · Disponível: '+money(advanceAvailableShare(p,i))+'</option>').join('');
  sel.value=old;
  const linked=$('#advanceType').value==='invoice';$('#advanceInvoiceField').classList.toggle('hidden',!linked);sel.required=linked;sel.disabled=!linked;
  updateAdvanceShare();
