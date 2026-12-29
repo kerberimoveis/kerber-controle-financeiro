@@ -6,7 +6,7 @@ async function driveRequest(action) {
 }
 async function loadDriveStatus(){
  const msg=document.getElementById('driveMessage');
- try{const data=await driveRequest('status');msg.textContent=data.connected?'Google Drive conectado.':'Google Drive não conectado.';}catch(e){msg.textContent=e.message;}
+ try{const data=await driveRequest('status');msg.textContent=data.connected?'Google Drive conectado.':'Google Drive não conectado.'; if(sessionStorage.getItem('driveResult')==='erro'){msg.textContent='Não foi possível conectar o Google Drive. Tente novamente.';sessionStorage.removeItem('driveResult');}}catch(e){msg.textContent=e.message;}
 }
 async function connectDrive(){
  const btn=document.getElementById('connectDriveButton'),msg=document.getElementById('driveMessage');
@@ -15,7 +15,7 @@ async function connectDrive(){
 }
 document.addEventListener('DOMContentLoaded',()=>{
  const result=new URLSearchParams(location.search).get('drive');
- if(result){const msg=document.getElementById('driveMessage');if(msg)msg.textContent=result==='conectado'?'Google Drive conectado com sucesso.':'Não foi possível conectar o Google Drive. Tente novamente.';
+ if(result){sessionStorage.setItem('driveResult',result);const msg=document.getElementById('driveMessage');if(msg)msg.textContent=result==='conectado'?'Google Drive conectado com sucesso.':'Não foi possível conectar o Google Drive. Tente novamente.';
  const url=new URL(location.href);url.searchParams.delete('drive');history.replaceState(null,'',url);}
  document.getElementById('connectDriveButton')?.addEventListener('click',connectDrive);
  document.getElementById('driveMenuButton')?.addEventListener('click',loadDriveStatus);
