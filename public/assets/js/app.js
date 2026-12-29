@@ -82,7 +82,17 @@ async function api(action,payload={}){
  if(read&&financeReadCache.has(key))return financeReadCache.get(key);
  if(!read){
   const result=await requestFinanceiro(action,payload);
-  if(action!=='session'&&action!=='receipts.open'){financeReadCache.clear();notifyFinanceChange();}
+  if(action!=='session'&&action!=='receipts.open'){
+   financeReadCache.clear();
+   // Notas alteram os valores e a elegibilidade dos repasses.
+   // Recarregar Pagamentos na próxima abertura, sem perder a edição em Notas.
+   if(action.startsWith('invoices.')||action.startsWith('sales.')){
+    paymentCache=null;
+    salesLoaded=false;
+    homeData=null;
+   }
+   notifyFinanceChange();
+  }
   return result;
  }
  const pending=requestFinanceiro(action,payload);
