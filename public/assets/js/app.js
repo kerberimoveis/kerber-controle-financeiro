@@ -432,13 +432,17 @@ function renderPayoutRow(payment,recipient){
  const balance=outstanding.reduce((n,a)=>n+Number(a.balance),0);
  const gross=Math.round(Number(payment.net_amount)*Number(rate))/100;
  const deduction=draft?.applied?Number(draft.deductionAmount):Math.min(balance,gross);
+ const linkedDeductions=person?(advanceData.advances||[]).filter(a=>Number(a.person_id)===Number(person.id)&&String(a.client_name||'').trim().toLowerCase()===String(payment.client_name||'').trim().toLowerCase()&&a.client_name&&((a.deductions||[]).some(d=>Number(d.invoice_id)===Number(payment.invoice_id)))):[];
+ const deductionDates=[...new Set(linkedDeductions.flatMap(a=>(a.deductions||[]).filter(d=>Number(d.invoice_id)===Number(payment.invoice_id)).map(d=>formatDate(d.date))))];
+ const fullyDeducted=!!paidAt&&amount!=null&&Number(amount)<=0.009&&linkedDeductions.length>0;
+ const paidReceipt=fullyDeducted?'<div class="payment-payout-receipt"><span class="payment-payout-done">Descontado em '+deductionDates.join(' e ')+'</span>'+linkedDeductions.map(a=>'<button type="button" class="secondary" onclick="openReceipt(\\'advance\\','+Number(a.id)+',\\'\\')">Ver comprovante</button>').join('')+'</div>':'<div class="payment-payout-receipt"><span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>'+receiptField('payment',Number(payment.invoice_id),recipient.key)+'</div>';
  const name=((recipient.key==='manager'&&payment.manager_name)?esc(payment.manager_name):(recipient.key==='director'&&payment.director_name)?esc(payment.director_name):recipient.label)+((recipient.key==='broker'&&payment.broker_name)?' · '+esc(payment.broker_name):(recipient.key==='agency'&&payment.agency_broker_name?' · '+esc(payment.agency_broker_name):''));
  return '<div class="payment-payout-row payment-recipient-'+esc(recipient.key)+(paidAt?' is-paid':' is-pending')+'" data-net="'+Number(payment.net_amount)+'" data-advance-balance="'+balance+'">'+
  '<div class="payment-payout-recipient"><strong>'+name+'</strong><span class="payment-payout-amount">'+money(paidAt&&amount!=null?amount:gross)+'</span>'+
  (!paidAt&&balance&&!draft?.applied?'<span class="advance-balance">Adiantamento pendente: '+money(balance)+'</span>':'')+
  '<span class="payment-payout-status">'+(paidAt?'PAGO':'PENDENTE')+'</span></div>'+
  '<label>Percentual (%)<input type="number" min="0" max="100" step=".0001" class="payout-rate" required value="'+Number(rate)+'" '+(paidAt||draft?.applied?'disabled':'')+' oninput="updatePayoutAmount(this)" onchange="savePayoutDraft(this)"></label>'+
- (paidAt?'<div class="payment-payout-receipt"><span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>'+receiptField('payment',Number(payment.invoice_id),recipient.key)+'</div>':
+ (paidAt?paidReceipt:
  '<div class="payment-payout-actions">'+
  (draft?.applied?'<div class="applied-advance" tabindex="0"><button type="button" class="defer-payout" disabled>DESCONTADO</button><button type="button" class="cancel-advance" onclick="cancelAppliedAdvance(this)">Cancelar</button></div><div class="advance-warning"><span class="payout-payable">Pagar: '+money(gross-deduction)+'</span><span class="advance-remaining">Adiantamento restante: '+money(balance)+'</span></div>':
  outstanding.length?'<label class="advance-custom-field">Desconto (R$)<input class="custom-advance" type="text" inputmode="numeric" data-max="'+Math.min(balance,gross)+'" value="'+money(deduction)+'" oninput="formatAdvanceDiscount(this)"></label>'+
