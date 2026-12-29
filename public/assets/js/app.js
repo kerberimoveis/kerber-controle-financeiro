@@ -438,7 +438,7 @@ function renderPayoutRow(payment,recipient){
  (!paidAt&&balance&&!draft?.applied?'<span class="advance-balance">Adiantamento pendente: '+money(balance)+'</span>':'')+
  '<span class="payment-payout-status">'+(paidAt?'PAGO':'PENDENTE')+'</span></div>'+
  '<label>Percentual (%)<input type="number" min="0" max="100" step=".0001" class="payout-rate" required value="'+Number(rate)+'" '+(paidAt||draft?.applied?'disabled':'')+' oninput="updatePayoutAmount(this)" onchange="savePayoutDraft(this)"></label>'+
- (paidAt?'<span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>'+receiptField('payment',Number(payment.invoice_id),recipient.key):
+ (paidAt?'<div class="payment-payout-receipt"><span class="payment-payout-done">Pago em '+formatDate(paidAt)+'</span>'+receiptField('payment',Number(payment.invoice_id),recipient.key)+'</div>':
  '<div class="payment-payout-actions">'+
  (draft?.applied?'<div class="applied-advance" tabindex="0"><button type="button" class="defer-payout" disabled>DESCONTADO</button><button type="button" class="cancel-advance" onclick="cancelAppliedAdvance(this)">Cancelar</button></div><div class="advance-warning"><span class="payout-payable">Pagar: '+money(gross-deduction)+'</span><span class="advance-remaining">Adiantamento restante: '+money(balance)+'</span></div>':
  outstanding.length?'<label class="advance-custom-field">Desconto (R$)<input class="custom-advance" type="text" inputmode="numeric" data-max="'+Math.min(balance,gross)+'" value="'+money(deduction)+'" oninput="formatAdvanceDiscount(this)"></label>'+
